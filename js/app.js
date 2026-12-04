@@ -117,7 +117,8 @@ function clearData() {
     for (let i = 0; i <= 15; i++) globalCounts[i] = 0;
 
     document.getElementById('statTotal').innerText = '-';
-    document.getElementById('statMaxCombo').innerText = '-';
+    document.getElementById('statPerfectCombo').innerText = '-';
+    document.getElementById('statXPerfectCombo').innerText = '-';
     document.getElementById('xaccValue').innerText = 'XACC: -';
     document.getElementById('pureNumbersContainer').innerHTML = '';
     document.getElementById('distributionStats').innerHTML = '';

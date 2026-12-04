@@ -54,10 +54,12 @@ function calculateStaticStats() {
     ];
     
     const xacc = calcXACC(judgementsArray);
-    const maxCombo = computePerfectRuns(globalOffsets).reduce((max, run) => Math.max(max, run.length), 0);
+    const perfectCombo = computeLongestRun(globalOffsets, isStreakHitCode);
+    const xperfectCombo = computeLongestRun(globalOffsets, isXPerfectComboHitCode);
 
     document.getElementById('statTotal').innerText = totalHits.toLocaleString();
-    document.getElementById('statMaxCombo').innerText = maxCombo.toString();
+    document.getElementById('statPerfectCombo').innerText = perfectCombo.toString();
+    document.getElementById('statXPerfectCombo').innerText = xperfectCombo.toString();
     document.getElementById('xaccValue').innerText = `XACC: ${(xacc * 100).toFixed(2)}%`;
 }
 

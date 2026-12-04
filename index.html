@@ -118,6 +118,55 @@
             </div>
             <button class="btn btn-reset" id="resetZoom" data-i18n="resetZoom">重置缩放</button>
             <button class="btn btn-clear" id="clearData" data-i18n="clear">清空</button>
+            <div class="export-menu" id="exportMenu" hidden>
+                <button class="btn btn-export" id="exportToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="exportMenuPanel">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 2.5v7.5"></path>
+                        <path d="m5 7 3 3 3-3"></path>
+                        <path d="M3 11.5v1A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-1"></path>
+                    </svg>
+                    <span data-i18n="exportButton">导出</span>
+                    <svg class="export-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m4 6 4 4 4-4"></path>
+                    </svg>
+                </button>
+                <div class="export-menu-panel" id="exportMenuPanel" hidden>
+                    <button class="export-option" id="exportImageBtn" type="button">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect>
+                            <circle cx="7" cy="8" r="1.4"></circle>
+                            <path d="m3.5 14 4.2-4.2 3 3 2.3-2.3 3.5 3.5"></path>
+                        </svg>
+                        <span>
+                            <strong data-i18n="exportImage">导出图片</strong>
+                            <small data-i18n="exportImageHint">把当前所有图表合成一张长图</small>
+                        </span>
+                    </button>
+                    <button class="export-option" id="exportChartsBtn" type="button">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2.5" y="2.5" width="6" height="6" rx="1.4"></rect>
+                            <rect x="11.5" y="2.5" width="6" height="6" rx="1.4"></rect>
+                            <rect x="2.5" y="11.5" width="6" height="6" rx="1.4"></rect>
+                            <rect x="11.5" y="11.5" width="6" height="6" rx="1.4"></rect>
+                        </svg>
+                        <span>
+                            <strong data-i18n="exportCharts">导出图表</strong>
+                            <small data-i18n="exportChartsHint">选择图表，每张保存为单独文件</small>
+                        </span>
+                    </button>
+                    <button class="export-option" id="exportAiBtn" type="button">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 2.5h7l3.5 3.5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z"></path>
+                            <path d="M12 2.5V6h3.5"></path>
+                            <path d="M6.5 10h7M6.5 13h4.5"></path>
+                        </svg>
+                        <span>
+                            <strong data-i18n="aiReport">导出 AI 报告</strong>
+                            <small data-i18n="aiReportHint">Markdown + JSON 数据，便于模型阅读</small>
+                        </span>
+                    </button>
+                </div>
+            </div>
         </div>
         <div id="metaInfo">
             <div id="metaSummary" data-i18n="waitingImport">等待导入...</div>
@@ -146,7 +195,16 @@
         </div>
         <div class="stats-card" style="border-left-color: #ffb74d;">
             <h3 data-i18n="maxCombo">最大连击数</h3>
-            <div class="value" id="statMaxCombo">-</div>
+            <div class="ratio-rows">
+                <div class="ratio-row">
+                    <span class="ratio-name">Perfect Combo</span>
+                    <span class="value" id="statPerfectCombo">-</span>
+                </div>
+                <div class="ratio-row">
+                    <span class="ratio-name">XPerfect Combo</span>
+                    <span class="value" id="statXPerfectCombo">-</span>
+                </div>
+            </div>
         </div>
         <div class="stats-card" id="urCard" style="border-left-color: #d958ff;">
             <h3 data-i18n="ur">UR (Unstable Rate)</h3>
@@ -708,6 +766,82 @@
     </button>
 </div>
 
+<div class="export-backdrop" id="exportBackdrop" hidden></div>
+<div class="export-modal" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle" hidden>
+    <div class="export-modal-head">
+        <div>
+            <h2 class="export-modal-title" id="exportModalTitle" data-i18n="exportChartsTitle">导出图表</h2>
+            <p class="export-modal-desc" data-i18n="exportChartsDesc">勾选要导出的图表，每个图表保存为一个 PNG 文件。</p>
+        </div>
+        <button class="icon-btn" id="exportClose" type="button" data-i18n-title="exportClose" title="关闭导出窗口" aria-label="关闭导出窗口">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l8 8M14 6l-8 8"></path>
+            </svg>
+        </button>
+    </div>
+    <div class="export-toolbar">
+        <div class="export-quick">
+            <button class="btn-sm" id="exportSelectAll" type="button" data-i18n="exportSelectAll">全选</button>
+            <button class="btn-sm" id="exportSelectVisible" type="button" data-i18n="exportSelectVisible">仅已显示</button>
+            <button class="btn-sm" id="exportSelectNone" type="button" data-i18n="exportSelectNone">全不选</button>
+        </div>
+        <span class="export-count" id="exportCount"></span>
+    </div>
+    <div class="export-list" id="exportList"></div>
+    <div class="export-progress" id="exportProgress" hidden><div class="export-progress-bar" id="exportProgressBar"></div></div>
+    <div class="export-modal-foot">
+        <span class="export-status" id="exportStatus" role="status" aria-live="polite"></span>
+        <div class="export-actions">
+            <button class="btn btn-reset" id="exportCancel" type="button" data-i18n="exportCancel">取消</button>
+            <button class="btn" id="exportDownload" type="button" data-i18n="exportDownload">下载所选</button>
+        </div>
+    </div>
+</div>
+
+<div class="export-modal export-modal--ai" id="exportAiModal" role="dialog" aria-modal="true" aria-labelledby="exportAiTitle" hidden>
+    <div class="export-modal-head">
+        <div>
+            <h2 class="export-modal-title" id="exportAiTitle" data-i18n="aiReportTitle">导出 AI 报告</h2>
+            <p class="export-modal-desc" data-i18n="aiReportDesc">生成结构化的游玩数据，交给 AI 或脚本分析。</p>
+        </div>
+        <button class="icon-btn" id="exportAiClose" type="button" data-i18n-title="exportClose" title="关闭导出窗口" aria-label="关闭导出窗口">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l8 8M14 6l-8 8"></path>
+            </svg>
+        </button>
+    </div>
+    <div class="export-format-list">
+        <label class="export-format">
+            <input type="checkbox" id="exportAiMd" checked>
+            <span class="export-format-text">
+                <strong data-i18n="aiFormatMd">Markdown 报告</strong>
+                <small data-i18n="aiFormatMdHint">指标说明、单位与解读齐全，可直接粘贴给模型</small>
+            </span>
+        </label>
+        <label class="export-format">
+            <input type="checkbox" id="exportAiJson" checked>
+            <span class="export-format-text">
+                <strong data-i18n="aiFormatJson">JSON 数据</strong>
+                <small data-i18n="aiFormatJsonHint">同样的数据，固定 schema，便于脚本处理</small>
+            </span>
+        </label>
+        <label class="export-format">
+            <input type="checkbox" id="exportAiCsv">
+            <span class="export-format-text">
+                <strong data-i18n="aiFormatCsv">逐键数据 (CSV)</strong>
+                <small data-i18n="aiFormatCsvHint">每次击打一行，超过 5 万键自动等距抽样</small>
+            </span>
+        </label>
+    </div>
+    <div class="export-modal-foot">
+        <span class="export-status" id="exportAiStatus" role="status" aria-live="polite"></span>
+        <div class="export-actions">
+            <button class="btn btn-reset" id="exportAiCancel" type="button" data-i18n="exportCancel">取消</button>
+            <button class="btn" id="exportAiDownload" type="button" data-i18n="aiDownload">导出</button>
+        </div>
+    </div>
+</div>
+
 <script src="i18n.js"></script>
 <script src="concrpl2.js"></script>
 <!-- Classic scripts, not modules: the page is also opened straight from disk (file://),
@@ -729,6 +863,7 @@
 <script src="js/data.js"></script>
 <script src="js/log-parser.js"></script>
 <script src="js/app.js"></script>
+<script src="js/export.js"></script>
 
 </body>
 </html>

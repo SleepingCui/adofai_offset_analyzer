@@ -749,6 +749,31 @@ function computePerfectRuns(offsets) {
     return runs;
 }
 
+// XPerfect combo only accepts hits the game scores as XPerfect -- Auto counts
+// too, because the XPerfect ratio gives Auto the same credit. Perfect combo is
+// the wider streak set (Early Perfect .. Late Perfect plus Auto), so it can
+// never be shorter than the XPerfect run and it matches the combo chart.
+function isXPerfectComboHitCode(type) {
+    return type === 4 || type === 12;
+}
+
+// -> longest unbroken run of hits accepted by `predicate`, 0 when none.
+function computeLongestRun(offsets, predicate) {
+    let best = 0;
+    let run = 0;
+
+    for (let i = 0; i < offsets.length; i++) {
+        if (predicate(offsets[i][1])) {
+            run++;
+            if (run > best) best = run;
+        } else {
+            run = 0;
+        }
+    }
+
+    return best;
+}
+
 // Segments tile the whole play: every run, plus the gap that broke the streak
 // before it. `end` is exclusive, so a segment covers records [start, end).
 // Kept apart from the drawing code so the tiling can be checked on its own.
@@ -840,7 +865,7 @@ function updatePageState() {
             if (el) el.hidden = !hasLog;
         });
 
-    ['statsGrid', 'marginCountsBox', 'chartsContainer', 'resetZoom', 'clearData']
+    ['statsGrid', 'marginCountsBox', 'chartsContainer', 'resetZoom', 'clearData', 'exportMenu']
         .forEach(id => {
             const el = document.getElementById(id);
             if (el) el.hidden = !hasData;
