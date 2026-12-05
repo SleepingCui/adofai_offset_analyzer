@@ -113,6 +113,8 @@ function initExportUi() {
     if (list) list.addEventListener('change', event => {
         if (event.target.matches('input[data-export-key]')) updateExportCount();
     });
+    const summaryCheck = document.getElementById('exportSummaryCheck');
+    if (summaryCheck) summaryCheck.addEventListener('change', updateExportCount);
 
     const download = document.getElementById('exportDownload');
     if (download) download.addEventListener('click', runChartExport);
@@ -136,6 +138,8 @@ function openExportModal() {
         return;
     }
     exportLastFocus = document.activeElement;
+    const summaryCheck = document.getElementById('exportSummaryCheck');
+    if (summaryCheck) summaryCheck.checked = true;
     buildExportList();
     setExportStatus('');
     setExportProgress(0, 0);
@@ -220,6 +224,8 @@ function isExportEntryAvailable(entry) {
 }
 
 function setExportSelection(mode) {
+    const summaryCheck = document.getElementById('exportSummaryCheck');
+    if (summaryCheck) summaryCheck.checked = mode !== 'none';
     document.querySelectorAll('#exportList input[data-export-key]').forEach(input => {
         if (input.dataset.exportUnavailable === '1') {
             input.checked = false;
@@ -237,8 +243,11 @@ function setExportSelection(mode) {
 
 function updateExportCount() {
     const inputs = Array.from(document.querySelectorAll('#exportList input[data-export-key]'));
-    const selected = inputs.filter(input => input.checked).length;
-    const available = inputs.filter(input => input.dataset.exportUnavailable !== '1').length;
+    const summaryCheck = document.getElementById('exportSummaryCheck');
+    const summarySelected = summaryCheck && summaryCheck.checked ? 1 : 0;
+    const summaryAvailable = summaryCheck ? 1 : 0;
+    const selected = inputs.filter(input => input.checked).length + summarySelected;
+    const available = inputs.filter(input => input.dataset.exportUnavailable !== '1').length + summaryAvailable;
     const count = document.getElementById('exportCount');
     if (count) {
         count.textContent = t('exportCount')
@@ -267,7 +276,7 @@ function setExportBusy(busy) {
     const modal = document.getElementById('exportModal');
     if (modal) modal.classList.toggle('is-busy', !!busy);
 
-    ['exportDownload', 'exportCancel', 'exportClose', 'exportSelectAll', 'exportSelectVisible', 'exportSelectNone']
+    ['exportDownload', 'exportCancel', 'exportClose', 'exportSelectAll', 'exportSelectVisible', 'exportSelectNone', 'exportSummaryCheck']
         .forEach(id => {
             const el = document.getElementById(id);
             if (el) el.disabled = !!busy;
@@ -749,7 +758,9 @@ function addExportMarginCounts(doc) {
 function readSummaryCards() {
     const grid = document.getElementById('statsGrid');
     if (!grid || grid.hidden) return [];
-    return Array.from(grid.querySelectorAll('.stats-card')).map(card => {
+    return Array.from(grid.querySelectorAll('.stats-card'))
+        .filter(card => isElementVisible(card))
+        .map(card => {
         const labelEl = card.querySelector('h3');
         const valueEl = card.querySelector('.value');
         const rows = Array.from(card.querySelectorAll('.ratio-row')).map(row => ({
@@ -786,6 +797,329 @@ function readMarginCounts() {
         items,
         xacc: xaccEl ? xaccEl.textContent.trim() : ''
     };
+}
+
+// ---- Overview card --------------------------------------------------------
+// The summary panel exported on its own, laid out as a finished card instead of
+// a crop of the page: four tinted stat tiles, a judgement strip and an XACC
+// ring. Composed at 2x with the same palette as the page.
+
+const SUMMARY_PAGE_WIDTH = 1416;
+const SUMMARY_PAGE_PADDING = 56;
+
+const SUMMARY_FONTS = {
+    kicker: '700 10px ' + EXPORT_FONT_STACK,
+    title: '700 34px ' + EXPORT_FONT_STACK,
+    meta: '400 13px ' + EXPORT_FONT_STACK,
+    cardLabel: '700 10px ' + EXPORT_FONT_STACK,
+    cardValue: '700 52px ' + EXPORT_FONT_STACK,
+    cardRowName: '500 11px ' + EXPORT_FONT_STACK,
+    cardRowValue: '700 21px ' + EXPORT_FONT_STACK,
+    panelLabel: '700 10px ' + EXPORT_FONT_STACK,
+    judgeLabel: '600 9px ' + EXPORT_FONT_STACK,
+    judgeValue: '700 17px ' + EXPORT_FONT_STACK,
+    ringValue: '700 21px ' + EXPORT_FONT_STACK,
+    ringLabel: '700 9px ' + EXPORT_FONT_STACK,
+    footer: '400 11px ' + EXPORT_FONT_STACK
+};
+
+function buildSummaryCanvas() {
+    const cards = readSummaryCards();
+    if (!cards.length) return null;
+
+    const counts = readMarginCounts();
+    const palette = getExportPalette();
+    const isLight = typeof currentTheme !== 'undefined' && currentTheme === 'light';
+    const width = SUMMARY_PAGE_WIDTH;
+    const pad = SUMMARY_PAGE_PADDING;
+    const contentW = width - pad * 2;
+    const measure = document.createElement('canvas').getContext('2d');
+
+    const cardAccents = cards.map(card => {
+        const accent = card.accent || palette.accent;
+        return isLight ? exportMixColor(accent, palette.text, 0.35) : accent;
+    });
+    const glowAccent = cardAccents.length > 2 ? cardAccents[2] : palette.accent;
+
+    measure.font = SUMMARY_FONTS.title;
+    const titleLines = wrapCanvasText(measure, exportSongTitle(), contentW - 200).slice(0, 2);
+    const metaLines = [];
+    [exportMetaLine(), exportContextLine()].filter(Boolean).forEach(line => {
+        measure.font = SUMMARY_FONTS.meta;
+        wrapCanvasText(measure, line, contentW - 200).forEach(part => metaLines.push(part));
+    });
+
+    const titleTop = pad + 27;
+    const titleLineH = 43;
+    const metaTop = titleTop + titleLines.length * titleLineH + 9;
+    const metaLineH = 20;
+    const ringCx = width - pad - 50;
+    const ringCy = pad + 60;
+    const ringR = 46;
+    const headerBottom = Math.max(metaTop + metaLines.length * metaLineH, ringCy + ringR + 10) + 30;
+
+    const cardH = 176;
+    const cardGap = 16;
+    const cardW = (contentW - cardGap * (cards.length - 1)) / cards.length;
+    const cardsY = headerBottom;
+    const hasJudgements = !!(counts && counts.items.length);
+    const panelGap = hasJudgements ? 20 : 0;
+    const panelH = hasJudgements ? 116 : 0;
+    const panelY = cardsY + cardH + panelGap;
+    const footerTop = panelY + panelH + 30;
+    const height = footerTop + 44;
+
+    const scale = exportCanvasScale(width, height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.textBaseline = 'top';
+
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(0, 0, width, height);
+
+    const topGlow = ctx.createRadialGradient(width * 0.12, -80, 40, width * 0.12, -80, 760);
+    topGlow.addColorStop(0, exportColorAlpha(palette.accent, isLight ? 0.09 : 0.16));
+    topGlow.addColorStop(0.55, exportColorAlpha(palette.accent, isLight ? 0.03 : 0.05));
+    topGlow.addColorStop(1, exportColorAlpha(palette.accent, 0));
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    const bottomGlow = ctx.createRadialGradient(width * 0.94, height, 20, width * 0.94, height, 700);
+    bottomGlow.addColorStop(0, exportColorAlpha(glowAccent, isLight ? 0.07 : 0.12));
+    bottomGlow.addColorStop(0.55, exportColorAlpha(glowAccent, 0));
+    ctx.fillStyle = bottomGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    const topLine = ctx.createLinearGradient(0, 0, width, 0);
+    topLine.addColorStop(0, exportColorAlpha(palette.accent, 0.9));
+    topLine.addColorStop(0.45, exportColorAlpha(glowAccent, 0.55));
+    topLine.addColorStop(1, exportColorAlpha(glowAccent, 0));
+    ctx.fillStyle = topLine;
+    ctx.fillRect(0, 0, width, 3);
+
+    ctx.fillStyle = palette.accent;
+    ctx.beginPath();
+    ctx.arc(pad + 4, pad + 7, 4, 0, Math.PI * 2);
+    ctx.fill();
+    drawExportTrackedText(ctx, String(t('exportSummaryKicker') || '').toUpperCase(),
+        pad + 16, pad + 2, SUMMARY_FONTS.kicker, palette.accent, 2);
+
+    let titleY = titleTop;
+    titleLines.forEach(line => {
+        drawExportText(ctx, line, pad, titleY, SUMMARY_FONTS.title, palette.text);
+        titleY += titleLineH;
+    });
+    metaLines.forEach((line, index) => {
+        drawExportText(ctx, line, pad, metaTop + index * metaLineH, SUMMARY_FONTS.meta, palette.muted);
+    });
+
+    const xaccPercent = counts ? parseExportPercent(counts.xacc) : null;
+    const arcRatio = xaccPercent === null ? 0 : Math.max(0, Math.min(1, xaccPercent / 100));
+    drawExportRing(ctx, ringCx, ringCy, ringR, 8, arcRatio,
+        palette.xacc, exportColorAlpha(palette.xacc, 0.18));
+    // "100.00%" is wider than the ring's inner circle at the base size, so the
+    // value shrinks to fit instead of spilling over the track.
+    const ringText = xaccPercent === null ? '—' : xaccPercent.toFixed(2) + '%';
+    const ringMaxWidth = (ringR - 4) * 2 - 12;
+    let ringSize = 21;
+    ctx.font = '700 ' + ringSize + 'px ' + EXPORT_FONT_STACK;
+    while (ringSize > 13 && ctx.measureText(ringText).width > ringMaxWidth) {
+        ringSize -= 1;
+        ctx.font = '700 ' + ringSize + 'px ' + EXPORT_FONT_STACK;
+    }
+    drawExportText(ctx, ringText, ringCx, ringCy - ringSize / 2 - 4,
+        '700 ' + ringSize + 'px ' + EXPORT_FONT_STACK, palette.xacc, 'center');
+    drawExportTrackedText(ctx, 'XACC', ringCx, ringCy + 14, SUMMARY_FONTS.ringLabel, palette.muted, 1.6, 'center');
+
+    cards.forEach((card, index) => {
+        drawSummaryCard(ctx, card, pad + index * (cardW + cardGap), cardsY, cardW, cardH,
+            cardAccents[index], palette, isLight);
+    });
+
+    if (hasJudgements) {
+        ctx.save();
+        exportRoundRect(ctx, pad, panelY, contentW, panelH, 18);
+        ctx.clip();
+        ctx.fillStyle = palette.card;
+        ctx.fillRect(pad, panelY, contentW, panelH);
+        const panelTint = ctx.createLinearGradient(pad, panelY, pad + contentW, panelY);
+        panelTint.addColorStop(0, exportColorAlpha(palette.accent, isLight ? 0.05 : 0.07));
+        panelTint.addColorStop(0.55, exportColorAlpha(palette.accent, 0));
+        ctx.fillStyle = panelTint;
+        ctx.fillRect(pad, panelY, contentW, panelH);
+        ctx.restore();
+
+        exportRoundRect(ctx, pad + 0.5, panelY + 0.5, contentW - 1, panelH - 1, 18);
+        ctx.strokeStyle = exportColorAlpha(palette.border, isLight ? 0.42 : 0.25);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.arc(pad + 24, panelY + 23, 3, 0, Math.PI * 2);
+        ctx.fill();
+        drawExportTrackedText(ctx, String(t('pieTitle') || '').toUpperCase(),
+            pad + 34, panelY + 17, SUMMARY_FONTS.panelLabel, palette.muted, 1.4);
+
+        const items = counts.items;
+        const startX = pad + 22;
+        const itemW = (contentW - 44) / items.length;
+        items.forEach((item, index) => {
+            const centerX = startX + index * itemW + itemW / 2;
+            const color = isLight
+                ? exportMixColor(item.color || palette.text, palette.text, 0.35)
+                : (item.color || palette.text);
+            ctx.fillStyle = exportColorAlpha(color, 0.9);
+            exportRoundRect(ctx, centerX - 9, panelY + 48, 18, 3, 1.5);
+            ctx.fill();
+            drawExportText(ctx, item.label, centerX, panelY + 58, SUMMARY_FONTS.judgeLabel, palette.muted, 'center');
+            drawExportText(ctx, item.value, centerX, panelY + 75, SUMMARY_FONTS.judgeValue, color, 'center');
+        });
+    }
+
+    ctx.fillStyle = palette.hairline;
+    ctx.fillRect(pad, footerTop, contentW, 1);
+    drawExportText(ctx, t('exportFooter').replace('{date}', exportDateText()),
+        pad, footerTop + 13, SUMMARY_FONTS.footer, palette.faint);
+    drawExportTrackedText(ctx, 'ADOFAI OFFSET ANALYZER', width - pad, footerTop + 13,
+        SUMMARY_FONTS.ringLabel, palette.faint, 1.4, 'right');
+
+    return canvas;
+}
+
+function drawSummaryCard(ctx, card, x, y, width, height, accent, palette, isLight) {
+    ctx.save();
+    exportRoundRect(ctx, x, y, width, height, 18);
+    ctx.clip();
+    ctx.fillStyle = palette.card;
+    ctx.fillRect(x, y, width, height);
+
+    const tint = ctx.createLinearGradient(x, y, x + width, y + height);
+    tint.addColorStop(0, exportColorAlpha(accent, isLight ? 0.1 : 0.15));
+    tint.addColorStop(0.58, exportColorAlpha(accent, 0));
+    ctx.fillStyle = tint;
+    ctx.fillRect(x, y, width, height);
+
+    const glow = ctx.createRadialGradient(x + width, y, 0, x + width, y, width * 0.95);
+    glow.addColorStop(0, exportColorAlpha(accent, isLight ? 0.09 : 0.13));
+    glow.addColorStop(1, exportColorAlpha(accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x, y, width, height);
+    ctx.restore();
+
+    exportRoundRect(ctx, x + 0.5, y + 0.5, width - 1, height - 1, 18);
+    ctx.strokeStyle = exportColorAlpha(palette.border, isLight ? 0.42 : 0.25);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(x + 24, y + 27, 4, 0, Math.PI * 2);
+    ctx.fill();
+    drawExportTrackedText(ctx, card.label, x + 36, y + 21, SUMMARY_FONTS.cardLabel, palette.muted, 1.4);
+
+    if (card.rows.length) {
+        const rowTop = y + 62;
+        const rowH = 52;
+        card.rows.forEach((row, index) => {
+            const ry = rowTop + index * rowH;
+            if (index > 0) {
+                ctx.fillStyle = exportColorAlpha(palette.hairline, 0.9);
+                ctx.fillRect(x + 22, ry - 8, width - 44, 1);
+            }
+            drawExportText(ctx, row.name, x + 22, ry + 5, SUMMARY_FONTS.cardRowName, palette.muted);
+            drawExportText(ctx, row.value || '—', x + width - 22, ry,
+                SUMMARY_FONTS.cardRowValue, palette.strong, 'right');
+        });
+    } else {
+        drawExportText(ctx, card.value || '—', x + 22, y + 66, SUMMARY_FONTS.cardValue, palette.text);
+    }
+
+    ctx.fillStyle = exportColorAlpha(accent, 0.65);
+    exportRoundRect(ctx, x + 22, y + height - 26, 28, 3, 1.5);
+    ctx.fill();
+}
+
+function drawExportTrackedText(ctx, text, x, y, font, color, tracking, align) {
+    const value = String(text || '');
+    const step = Number(tracking) || 0;
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    let total = 0;
+    for (const char of value) total += ctx.measureText(char).width + step;
+    total = Math.max(0, total - step);
+    let cursor = x;
+    if (align === 'center') cursor -= total / 2;
+    else if (align === 'right') cursor -= total;
+    for (const char of value) {
+        ctx.fillText(char, cursor, y);
+        cursor += ctx.measureText(char).width + step;
+    }
+}
+
+function drawExportRing(ctx, cx, cy, radius, thickness, ratio, color, track) {
+    ctx.save();
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = track;
+    ctx.stroke();
+    if (ratio > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+        ctx.strokeStyle = color;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function parseExportPercent(text) {
+    const match = String(text || '').match(/(-?\d+(?:\.\d+)?)\s*%/);
+    if (!match) return null;
+    const value = Number(match[1]);
+    return Number.isFinite(value) ? value : null;
+}
+
+function exportParseColor(color) {
+    const value = String(color || '').trim();
+    let match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+    if (match) {
+        let hex = match[1];
+        if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        return {
+            r: parseInt(hex.slice(0, 2), 16),
+            g: parseInt(hex.slice(2, 4), 16),
+            b: parseInt(hex.slice(4, 6), 16)
+        };
+    }
+    match = /^rgba?\(\s*([0-9.]+)[\s,]+([0-9.]+)[\s,]+([0-9.]+)/i.exec(value);
+    if (match) {
+        return { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) };
+    }
+    return null;
+}
+
+function exportColorAlpha(color, alpha) {
+    const rgb = exportParseColor(color);
+    if (!rgb) return color;
+    return 'rgba(' + Math.round(rgb.r) + ', ' + Math.round(rgb.g) + ', ' +
+        Math.round(rgb.b) + ', ' + alpha + ')';
+}
+
+function exportMixColor(from, to, amount) {
+    const a = exportParseColor(from);
+    const b = exportParseColor(to);
+    if (!a || !b) return from;
+    const ratio = Math.max(0, Math.min(1, Number(amount) || 0));
+    return 'rgb(' + Math.round(a.r + (b.r - a.r) * ratio) + ', ' +
+        Math.round(a.g + (b.g - a.g) * ratio) + ', ' +
+        Math.round(a.b + (b.b - a.b) * ratio) + ')';
 }
 
 function addExportChartBody(doc, parts) {
@@ -1086,8 +1420,10 @@ async function runChartExport() {
         setExportStatus(t('exportBusy'), true);
         return;
     }
+    const summaryCheck = document.getElementById('exportSummaryCheck');
+    const includeSummary = !!(summaryCheck && summaryCheck.checked);
     const inputs = Array.from(document.querySelectorAll('#exportList input[data-export-key]:checked'));
-    if (!inputs.length) {
+    if (!inputs.length && !includeSummary) {
         setExportStatus(t('exportSelectHint'), true);
         return;
     }
@@ -1096,24 +1432,52 @@ async function runChartExport() {
         .map(input => getChartSection(input.dataset.exportKey))
         .filter(Boolean);
     const baseName = exportFileNameBase();
+    const total = entries.length + (includeSummary ? 1 : 0);
 
     setExportBusy(true);
     setExportStatus('');
-    setExportProgress(0, entries.length);
+    setExportProgress(0, total);
 
     let done = 0;
     let skipped = 0;
     let failed = 0;
+    let step = 0;
 
     try {
+        if (includeSummary) {
+            setExportStatus(t('exportGenerating') + ' 1/' + total + ' · ' + t('exportSummary'));
+            setExportProgress(0, total);
+            await exportNextFrame();
+
+            let summaryCanvas = null;
+            try {
+                summaryCanvas = buildSummaryCanvas();
+            } catch (err) {
+                console.error('[export] overview card failed', err);
+            }
+            if (!summaryCanvas) {
+                skipped++;
+            } else {
+                try {
+                    await saveExportCanvas(summaryCanvas, baseName + '_00_overview.png');
+                    done++;
+                } catch (err) {
+                    console.error('[export] save failed', err);
+                    failed++;
+                }
+            }
+            step = 1;
+            await exportDelay(280);
+        }
+
         for (let i = 0; i < entries.length; i++) {
             const entry = entries[i];
             const section = document.getElementById(entry.sectionId);
             const heading = section ? section.querySelector('h3') : null;
             const title = heading ? heading.textContent.trim() : t(entry.titleKey);
 
-            setExportStatus(t('exportGenerating') + ' ' + (i + 1) + '/' + entries.length + ' · ' + title);
-            setExportProgress(i, entries.length);
+            setExportStatus(t('exportGenerating') + ' ' + (step + i + 1) + '/' + total + ' · ' + title);
+            setExportProgress(step + i, total);
             await exportNextFrame();
 
             let canvas = null;
@@ -1142,7 +1506,7 @@ async function runChartExport() {
             await exportDelay(280);
         }
 
-        setExportProgress(entries.length, entries.length);
+        setExportProgress(total, total);
         if (skipped > 0 || failed > 0) {
             setExportStatus(
                 t('exportDonePartial')
