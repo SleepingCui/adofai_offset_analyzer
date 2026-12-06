@@ -18,6 +18,7 @@ const I18N_STRINGS = {
         rollingHeadMean: '前 25% 均值', rollingTailMean: '后 25% 均值', rollingDrift: '前后段偏差',
         bpmTitle: 'BPM 曲线图', bpmMin: '最低 BPM', bpmMax: '最高 BPM', bpmChanges: 'BPM 变化次数',
         bpmEffective: '有效 BPM', bpmRaw: '原始 BPM', bpmFactor: '倍率', bpmMarks: '标记 BPM 变化',
+        followLiveScroll: '实时滚动', scrollWindow: '窗口', followResume: '回到跟随',
         bpmSegRange: '按键范围', bpmSegBpm: 'BPM', bpmSegHits: '键数', bpmSegMean: '平均偏移',
         bpmSegUR: 'UR', bpmSegPerfect: 'Perfect 率', bpmSegBias: '倾向',
         biasEarly: '偏早', biasLate: '偏晚', biasEven: '均衡',
@@ -219,7 +220,18 @@ const I18N_STRINGS = {
         aiHurstPersistent: 'H 明显高于 0.5，偏差有持续倾向。',
         aiHurstAnti: 'H 明显低于 0.5，偏差倾向回归均值。',
         aiHurstRandom: 'H 接近 0.5，接近随机游走。',
-        aiHurstUnclear: 'H 与 0.5 的差距不足以判断。'
+        aiHurstUnclear: 'H 与 0.5 的差距不足以判断。',
+        liveTitle: '实时击打', livePort: '端口', liveConnect: '连接', liveDisconnect: '断开', liveInterval: '刷新间隔',
+        streamSectionTitle: '直播视图（OBS）', streamPresetLabel: '内容',
+        streamPresetOverview: '概览（统计 + 判定）', streamPresetScatter: '偏移散点图', streamPresetFull: '统计 + 散点', streamPresetAll: '全部图表',
+        streamTransparent: '透明背景', streamCopy: '复制地址', streamCopied: '已复制', streamOpen: '打开预览',
+        streamHint: '在 OBS 里添加「浏览器」源，把上面的地址粘贴进去；透明背景可以直接叠在游戏画面上。',
+        streamParamsHint: '参数：charts（概览/散点/全部）、bg=transparent、title=1、status=1、interval=刷新间隔(ms)、window=跟随秒数、theme、lang、live=端口',
+        liveAutoReconnect: '断线自动重连', livePause: '暂停绘制', liveResume: '恢复绘制',
+        liveHint: '先在游戏内的 TimingShow 设置中开启“启用实时击打传输”，再点连接。',
+        liveStatusIdle: '未连接', liveStatusConnecting: '连接中…', liveStatusLive: '实时接收中',
+        liveStatusEnded: '本局已结束，等待下一局', liveStatusError: '连接失败',
+        liveHits: '{hits} 键 · 第 {session} 局', liveUnsupported: '浏览器不支持流式读取', liveBadPort: '端口无效'
     },
     en: {
         importFile: 'Import File', resetZoom: 'Reset Zoom', clear: 'Clear', themeToggle: 'Toggle theme', languageTitle: 'Language',
@@ -240,6 +252,7 @@ const I18N_STRINGS = {
         rollingHeadMean: 'First 25% mean', rollingTailMean: 'Last 25% mean', rollingDrift: 'Drift',
         bpmTitle: 'BPM Curve', bpmMin: 'Min BPM', bpmMax: 'Max BPM', bpmChanges: 'BPM changes',
         bpmEffective: 'Effective BPM', bpmRaw: 'Raw BPM', bpmFactor: 'Multiplier', bpmMarks: 'Mark BPM changes',
+        followLiveScroll: 'Follow live', scrollWindow: 'Window', followResume: 'Resume follow',
         bpmSegRange: 'Hit range', bpmSegBpm: 'BPM', bpmSegHits: 'Hits', bpmSegMean: 'Mean offset',
         bpmSegUR: 'UR', bpmSegPerfect: 'Perfect rate', bpmSegBias: 'Bias',
         biasEarly: 'Early', biasLate: 'Late', biasEven: 'Even',
@@ -441,7 +454,18 @@ const I18N_STRINGS = {
         aiHurstPersistent: 'H is clearly above 0.5: deviations tend to persist.',
         aiHurstAnti: 'H is clearly below 0.5: deviations revert toward the mean.',
         aiHurstRandom: 'H is close to 0.5: near a random walk.',
-        aiHurstUnclear: 'H is too close to 0.5 to call.'
+        aiHurstUnclear: 'H is too close to 0.5 to call.',
+        liveTitle: 'Live hits', livePort: 'Port', liveConnect: 'Connect', liveDisconnect: 'Disconnect', liveInterval: 'Refresh interval',
+        streamSectionTitle: 'Stream view (OBS)', streamPresetLabel: 'Content',
+        streamPresetOverview: 'Overview (stats + judgments)', streamPresetScatter: 'Offset scatter', streamPresetFull: 'Stats + scatter', streamPresetAll: 'All charts',
+        streamTransparent: 'Transparent background', streamCopy: 'Copy URL', streamCopied: 'Copied', streamOpen: 'Open preview',
+        streamHint: 'Add a Browser source in OBS and paste the address above; with a transparent background it can sit straight on top of the game.',
+        streamParamsHint: 'Options: charts (overview/scatter/all), bg=transparent, title=1, status=1, interval=refresh ms, window=follow seconds, theme, lang, live=port',
+        liveAutoReconnect: 'Reconnect if dropped', livePause: 'Pause drawing', liveResume: 'Resume drawing',
+        liveHint: 'Enable "Live Hit Streaming" in the TimingShow settings first, then connect.',
+        liveStatusIdle: 'Not connected', liveStatusConnecting: 'Connecting…', liveStatusLive: 'Receiving hits',
+        liveStatusEnded: 'Run finished, waiting for the next', liveStatusError: 'Connection failed',
+        liveHits: '{hits} hits · session {session}', liveUnsupported: 'This browser cannot stream responses', liveBadPort: 'Invalid port'
     },
     kr: {
         importFile: '파일 가져오기', resetZoom: '줌 초기화', clear: '비우기', themeToggle: '테마 전환', languageTitle: '언어',
@@ -462,6 +486,7 @@ const I18N_STRINGS = {
         rollingHeadMean: '앞 25% 평균', rollingTailMean: '뒤 25% 평균', rollingDrift: '구간 편차',
         bpmTitle: 'BPM 곡선', bpmMin: '최저 BPM', bpmMax: '최고 BPM', bpmChanges: 'BPM 변화 수',
         bpmEffective: '유효 BPM', bpmRaw: '원본 BPM', bpmFactor: '배율', bpmMarks: 'BPM 변화 표시',
+        followLiveScroll: '실시간 스크롤', scrollWindow: '창', followResume: '따라가기로 복귀',
         bpmSegRange: '타건 범위', bpmSegBpm: 'BPM', bpmSegHits: '타건 수', bpmSegMean: '평균 오프셋',
         bpmSegUR: 'UR', bpmSegPerfect: 'Perfect 비율', bpmSegBias: '성향',
         biasEarly: '빠름', biasLate: '늦음', biasEven: '균형',
@@ -663,6 +688,17 @@ const I18N_STRINGS = {
         aiHurstPersistent: 'H가 0.5보다 확실히 높아 편차가 지속되는 경향이 있습니다.',
         aiHurstAnti: 'H가 0.5보다 확실히 낮아 평균으로 회귀하는 경향이 있습니다.',
         aiHurstRandom: 'H가 0.5에 가까워 무작위 보행에 가깝습니다.',
-        aiHurstUnclear: 'H가 0.5와 구분되지 않습니다.'
+        aiHurstUnclear: 'H가 0.5와 구분되지 않습니다.',
+        liveTitle: '실시간 타격', livePort: '포트', liveConnect: '연결', liveDisconnect: '연결 끊기', liveInterval: '새로 고침 간격',
+        streamSectionTitle: '방송 화면 (OBS)', streamPresetLabel: '내용',
+        streamPresetOverview: '개요 (통계 + 판정)', streamPresetScatter: '오프셋 산점도', streamPresetFull: '통계 + 산점도', streamPresetAll: '모든 차트',
+        streamTransparent: '투명 배경', streamCopy: '주소 복사', streamCopied: '복사됨', streamOpen: '미리 보기',
+        streamHint: 'OBS에서 \'브라우저\' 소스를 추가하고 위 주소를 붙여 넣으세요. 투명 배경이면 게임 화면 위에 그대로 올릴 수 있습니다.',
+        streamParamsHint: '옵션: charts(개요/산점도/전체), bg=transparent, title=1, status=1, interval=새로 고침(ms), window=따라가기(초), theme, lang, live=포트',
+        liveAutoReconnect: '끊기면 자동 재연결', livePause: '그리기 일시정지', liveResume: '그리기 재개',
+        liveHint: '먼저 TimingShow 설정에서 "실시간 타격 스트리밍"을 켠 뒤 연결하세요.',
+        liveStatusIdle: '연결되지 않음', liveStatusConnecting: '연결 중…', liveStatusLive: '실시간 수신 중',
+        liveStatusEnded: '곡 종료, 다음 곡 대기 중', liveStatusError: '연결 실패',
+        liveHits: '{hits} 타 · {session}번째 세션', liveUnsupported: '이 브라우저는 스트리밍을 지원하지 않습니다', liveBadPort: '잘못된 포트'
     }
 };

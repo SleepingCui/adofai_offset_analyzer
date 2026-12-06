@@ -19,6 +19,140 @@ const JUDGE_BAND_XP_MIN_MS = 16.666666;
 const DIFFICULTY_THRESHOLD_BPM = [219.78, 307.69, 500];
 const DIFFICULTY_DEFAULT = 1;
 
+// While a live stream runs the plot follows the newest hit with a fixed window,
+// the way TimingShow's in-game scatter scrolls: the window width stays put and
+// the bullets slide past instead of the whole run being refitted every frame.
+// A time axis measures the window in seconds, a hit axis in hits.
+const LIVE_FOLLOW_WINDOW_HITS = 200;
+const LIVE_FOLLOW_DEFAULT_SECONDS = 10;
+const LIVE_FOLLOW_MIN_SECONDS = 2;
+const LIVE_FOLLOW_MAX_SECONDS = 120;
+
+// One run keeps one vertical scale: widening only, so the points do not jump
+// vertically on every rebuild. A new session, player or unit starts it over.
+let scatterFollowView = { key: null, yMin: null, yMax: null };
+
+function readScatterWindowSeconds() {
+    const input = document.getElementById('scatterWindowInput');
+    const parsed = input ? Number(input.value) : NaN;
+    if (!Number.isFinite(parsed)) return LIVE_FOLLOW_DEFAULT_SECONDS;
+    return Math.min(LIVE_FOLLOW_MAX_SECONDS, Math.max(LIVE_FOLLOW_MIN_SECONDS, Math.round(parsed)));
+}
+
+// Anchors the follow window at the newest hit and walks back to the first one
+// that still falls inside it. Chart.js gets min/max, so the window stays exactly
+// as wide as asked while the newest hit always sits at the right edge.
+function computeFollowWindow(useHitAxis, useTimeline) {
+    const lastIndex = globalOffsets.length - 1;
+    const max = getChartX(globalOffsets[lastIndex], lastIndex, useHitAxis);
+    const min = Math.max(0, useTimeline
+        ? max - readScatterWindowSeconds() * 1000
+        : max - LIVE_FOLLOW_WINDOW_HITS);
+    let start = 0;
+    for (let index = lastIndex; index >= 0; index--) {
+        if (getChartX(globalOffsets[index], index, useHitAxis) < min) {
+            start = index + 1;
+            break;
+        }
+    }
+    return { min, max, start };
+}
+
+function syncScatterWindowVisibility() {
+    const follow = document.getElementById('scatterFollowLiveCheckbox');
+    const row = document.getElementById('scatterWindowRow');
+    if (!row) return;
+    row.style.display = follow && follow.checked ? 'flex' : 'none';
+}
+
+// Zooming or panning during a live follow pins the view at whatever the user
+// framed. Without this the rebuild that every new hit triggers would snap the
+// scales back to the moving window and the gesture would appear to do nothing.
+let scatterPinnedView = null;
+let scatterPinnedKey = null;
+
+function scatterLiveFollowing() {
+    const follow = document.getElementById('scatterFollowLiveCheckbox');
+    return !!(follow && follow.checked
+        && typeof liveState !== 'undefined'
+        && liveState.active === true
+        && liveState.status === 'live');
+}
+
+function scatterViewKey() {
+    const session = typeof liveState !== 'undefined' ? liveState.session : null;
+    return session + '|' + activePlayer + '|' + displayUnit;
+}
+
+function captureScatterPinnedView(chart) {
+    if (!chart || !chart.scales || !chart.scales.x || !chart.scales.y) return;
+    if (!scatterLiveFollowing()) return;
+    scatterPinnedView = {
+        xMin: chart.scales.x.min,
+        xMax: chart.scales.x.max,
+        yMin: chart.scales.y.min,
+        yMax: chart.scales.y.max
+    };
+    scatterPinnedKey = scatterViewKey();
+    syncScatterFollowResume();
+}
+
+function clearScatterPinnedView() {
+    if (!scatterPinnedView) return;
+    scatterPinnedView = null;
+    scatterPinnedKey = null;
+    syncScatterFollowResume();
+}
+
+function syncScatterFollowResume() {
+    const button = document.getElementById('scatterFollowResume');
+    if (!button) return;
+    button.hidden = !(scatterPinnedView && scatterLiveFollowing());
+}
+
+function scatterPinnedBounds() {
+    if (!scatterPinnedView) return null;
+    if (scatterPinnedKey !== scatterViewKey()) {
+        clearScatterPinnedView();
+        return null;
+    }
+    return scatterPinnedView;
+}
+
+// Rebuilding the chart under the pointer interrupts a pan or a wheel zoom, so
+// the live refresh holds off while the canvas is being dragged and briefly after
+// a wheel tick. Only a live follow needs the deferral: once the run has ended
+// nothing schedules a rebuild, and re-rendering after the gesture would replace
+// the zoom or pan the user just made with the default whole-run scales.
+let scatterRenderHoldUntil = 0;
+let scatterRenderHoldTimer = null;
+let scatterRenderGuardBound = false;
+
+function holdScatterRender(ms) {
+    if (!scatterLiveFollowing()) return;
+    scatterRenderHoldUntil = performance.now() + ms;
+    if (scatterRenderHoldTimer) clearTimeout(scatterRenderHoldTimer);
+    scatterRenderHoldTimer = setTimeout(() => {
+        scatterRenderHoldTimer = null;
+        renderScatterChart();
+    }, ms + 30);
+}
+
+function bindScatterRenderGuard() {
+    if (scatterRenderGuardBound) return;
+    const canvas = document.getElementById('scatterChart');
+    if (!canvas) return;
+    scatterRenderGuardBound = true;
+    canvas.addEventListener('pointerdown', () => holdScatterRender(60000), { passive: true });
+    canvas.addEventListener('wheel', () => holdScatterRender(250), { passive: true });
+    canvas.addEventListener('touchmove', () => holdScatterRender(250), { passive: true });
+    const release = () => {
+        if (scatterRenderHoldUntil > performance.now()) holdScatterRender(0);
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+}
+
 // A log that does not say which tier it ran on (older logs, CRPL2) is read as
 // Normal, the same fallback TimingShow's log replay uses.
 function bandDifficulty() {
@@ -189,7 +323,10 @@ function buildJudgeBandAnnotations(records, useHitAxis, dynamicBands) {
 
 function renderScatterChart() {
     if (globalOffsets.length === 0) return;
-    
+
+    bindScatterRenderGuard();
+    if (performance.now() < scatterRenderHoldUntil) return;
+
     const filterContainer = document.getElementById('scatterFilterContainer');
     if (filterContainer) filterContainer.style.display = 'flex';
 
@@ -202,9 +339,16 @@ function renderScatterChart() {
     const { lowerBound, upperBound } = calculateOutlierBounds(globalOffsets);
     const useHitAxis = document.getElementById('scatterUseHitCheckbox')?.checked === true;
     const useTimeline = !useHitAxis && hasTimelineData();
+    // Follow only makes sense while data is still arriving; a finished run keeps
+    // the usual whole-run fit so nothing is hidden behind the window.
+    const followLive = scatterLiveFollowing();
+    const pinnedView = followLive ? scatterPinnedBounds() : null;
+    const followWindow = followLive && !pinnedView ? computeFollowWindow(useHitAxis, useTimeline) : null;
+    const renderStart = followWindow ? followWindow.start : 0;
     const showBands = document.getElementById('scatterShowBandsCheckbox')?.checked === true;
     const dynamicBands = document.getElementById('scatterDynamicBandsCheckbox')?.checked === true;
     syncDynamicBandsVisibility();
+    syncScatterWindowVisibility();
     const annotations = showBands
         ? buildJudgeBandAnnotations(globalOffsets, useHitAxis, dynamicBands)
         : {};
@@ -214,31 +358,6 @@ function renderScatterChart() {
     if (document.getElementById('scatterBpmMarksCheckbox')?.checked === true) {
         Object.assign(annotations, buildBpmChangeMarkers(globalOffsets, useHitAxis));
     }
-    const numContainer = document.getElementById('pureNumbersContainer');
-    numContainer.innerHTML = '';
-    getDisplayOrder().forEach(type => {
-        const count = globalCounts[type] || 0;
-        if ((type === 12 || type === 10) && count === 0) return;
-
-        const span = document.createElement('span');
-        span.className = 'pure-number';
-        const definition = getMarginDefinition(type);
-        span.style.color = definition.color;
-        span.title = definition.label;
-
-        const label = document.createElement('span');
-        label.className = 'pure-number-label';
-        label.innerText = definition.label;
-
-        const value = document.createElement('span');
-        value.className = 'pure-number-value';
-        value.innerText = count;
-
-        span.appendChild(label);
-        span.appendChild(value);
-        numContainer.appendChild(span);
-    });
-
     const datasetsMap = {};
     getDisplayOrder().forEach(i => {
         if ((i === 12 || i === 10) && (!globalCounts[i] || globalCounts[i] === 0)) return;
@@ -260,23 +379,27 @@ function renderScatterChart() {
     let ignoredCount = 0;
     let inRangeCount = 0;
 
+    // The badges describe the whole run even while the plot follows a window,
+    // so they are counted separately from what gets drawn.
     for (let index = 0; index < globalOffsets.length; index++) {
-        const item = globalOffsets[index];
-        const yValue = item[0];
-        const marginType = item[1];
+        const yValue = globalOffsets[index][0];
         const isOutlier = (yValue < lowerBound || yValue > upperBound);
+        if (ignoreOutliers && isOutlier) ignoredCount++;
         // Counted independently of the outlier filter: this badge reports the
         // range filter alone, mirroring how ignoredCountBadge reports outliers.
         const withinRange = !(minOffsetFilter !== null && yValue < minOffsetFilter)
             && !(maxOffsetFilter !== null && yValue > maxOffsetFilter);
         if (withinRange && !isNaN(yValue)) inRangeCount++;
+    }
 
-        if (ignoreOutliers && isOutlier) {
-            ignoredCount++;
-            continue;
-        }
-
-        if (!withinRange) continue;
+    for (let index = renderStart; index < globalOffsets.length; index++) {
+        const item = globalOffsets[index];
+        const yValue = item[0];
+        const marginType = item[1];
+        const isOutlier = (yValue < lowerBound || yValue > upperBound);
+        if (ignoreOutliers && isOutlier) continue;
+        if (minOffsetFilter !== null && yValue < minOffsetFilter) continue;
+        if (maxOffsetFilter !== null && yValue > maxOffsetFilter) continue;
 
         if (datasetsMap[marginType]) {
             datasetsMap[marginType].data.push({
@@ -311,12 +434,13 @@ function renderScatterChart() {
 
         const finalDatasets = Object.values(datasetsMap);
 
+    let displayAvg = globalAvg;
     if (globalOffsets.length > 0) {
         const avgLineData = [];
         let runningSum = 0;
         let runningCount = 0;
 
-        for (let index = 0; index < globalOffsets.length; index++) {
+        for (let index = renderStart; index < globalOffsets.length; index++) {
             const yValue = globalOffsets[index][0];
             if (!isNaN(yValue)) {
                 if (ignoreOutliers && (yValue < lowerBound || yValue > upperBound)) continue;
@@ -328,6 +452,11 @@ function renderScatterChart() {
                 avgLineData.push({ x: getChartX(globalOffsets[index], index, useHitAxis), y: runningSum / runningCount });
             }
         }
+
+        // The dashed line and the average marker both describe what the plot is
+        // showing, so a follow window averages its own points rather than the
+        // whole run.
+        if (followLive && !pinnedView && runningCount > 0) displayAvg = runningSum / runningCount;
 
         finalDatasets.push({
             label: 'Avg',
@@ -343,6 +472,33 @@ function renderScatterChart() {
         });
     }
     
+    // Follow mode pins the scale: the y range covers what is on screen and only
+    // widens within a run, so rebuilding every frame does not rescale the plot.
+    let followYBounds = null;
+    if (followLive && !pinnedView) {
+        let yMin = Infinity;
+        let yMax = -Infinity;
+        finalDatasets.forEach(dataset => {
+            if (dataset.label === 'Avg') return;
+            dataset.data.forEach(point => {
+                if (point.y < yMin) yMin = point.y;
+                if (point.y > yMax) yMax = point.y;
+            });
+        });
+        if (Number.isFinite(yMin) && Number.isFinite(yMax)) {
+            const pad = Math.max(4, (yMax - yMin) * 0.12);
+            const session = typeof liveState !== 'undefined' ? liveState.session : null;
+            const key = session + '|' + activePlayer + '|' + displayUnit;
+            if (scatterFollowView.key !== key || scatterFollowView.yMin === null) {
+                scatterFollowView = { key: key, yMin: yMin - pad, yMax: yMax + pad };
+            } else {
+                scatterFollowView.yMin = Math.min(scatterFollowView.yMin, yMin - pad);
+                scatterFollowView.yMax = Math.max(scatterFollowView.yMax, yMax + pad);
+            }
+            followYBounds = { min: scatterFollowView.yMin, max: scatterFollowView.yMax };
+        }
+    }
+
     // Bands are added first so the reference lines stay on top of them.
     annotations.line0ms = {
         type: 'line',
@@ -361,14 +517,14 @@ function renderScatterChart() {
     };
     annotations.lineAvg = {
         type: 'line',
-        yMin: globalAvg,
-        yMax: globalAvg,
+        yMin: displayAvg,
+        yMax: displayAvg,
         borderColor: CHART_COLORS.meanLine,
         borderWidth: 2,
         borderDash: [5, 5],
         label: {
             display: true,
-            content: `Avg: ${globalAvg >= 0 ? '+' : ''}${globalAvg.toFixed(2)}${unit}`,
+            content: `Avg: ${displayAvg >= 0 ? '+' : ''}${displayAvg.toFixed(2)}${unit}`,
             position: 'end',
             backgroundColor: CHART_COLORS.meanLabelBg,
             color: '#fff',
@@ -380,6 +536,7 @@ function renderScatterChart() {
     if (myChart) {
         myChart.destroy();
     }
+    syncScatterFollowResume();
 
     const ctx = document.getElementById('scatterChart').getContext('2d');
     
@@ -400,12 +557,18 @@ function renderScatterChart() {
                 x: {
                     title: { display: true, text: useTimeline ? t('timeX') : t('keyX'), color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
-                    ticks: { color: CHART_COLORS.axisTick }
+                    ticks: { color: CHART_COLORS.axisTick },
+                    ...(pinnedView
+                        ? { min: pinnedView.xMin, max: pinnedView.xMax }
+                        : followWindow ? { min: followWindow.min, max: followWindow.max } : {})
                 },
                 y: {
                     title: { display: true, text: t('offsetX') + ` (${unit.trim()})`, color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
-                    ticks: { color: CHART_COLORS.axisTick }
+                    ticks: { color: CHART_COLORS.axisTick },
+                    ...(pinnedView
+                        ? { min: pinnedView.yMin, max: pinnedView.yMax }
+                        : followYBounds ? { min: followYBounds.min, max: followYBounds.max } : {})
                 }
             },
             plugins: {
@@ -418,11 +581,17 @@ function renderScatterChart() {
                     external: context => updateScatterTooltip(context, useTimeline, unit)
                 },
                 zoom: {
-                    pan: { enabled: true, mode: 'xy', threshold: 5 },
+                    pan: {
+                        enabled: true,
+                        mode: 'xy',
+                        threshold: 5,
+                        onPanComplete: ({ chart }) => captureScatterPinnedView(chart)
+                    },
                     zoom: {
                         wheel: { enabled: true, speed: 0.08 },
                         pinch: { enabled: true },
-                        mode: 'xy'
+                        mode: 'xy',
+                        onZoomComplete: ({ chart }) => captureScatterPinnedView(chart)
                     }
                 },
                 annotation: {

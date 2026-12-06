@@ -60,7 +60,9 @@ function calculateStaticStats() {
     document.getElementById('statTotal').innerText = totalHits.toLocaleString();
     document.getElementById('statPerfectCombo').innerText = perfectCombo.toString();
     document.getElementById('statXPerfectCombo').innerText = xperfectCombo.toString();
-    document.getElementById('xaccValue').innerText = `XACC: ${(xacc * 100).toFixed(2)}%`;
+    document.getElementById('xaccValue').innerText = `XACC: ${(xacc * 100).toFixed(2)}%`;
+
+    renderMarginCountsStrip();
 }
 
 // "Hits of interest" vs everything else. Auto hits count towards both ratios
@@ -72,6 +74,39 @@ function formatRatio(numerator, total) {
     const value = numerator / denominator;
     return `${Number.isInteger(value) ? value : value.toFixed(2)}:1`;
 }
+
+// The counts strip rides on the same per-judgment counts as XACC, so it is
+// rendered here rather than by the scatter chart: with the scatter hidden (or
+// not selected in the stream view) it would otherwise stay empty.
+function renderMarginCountsStrip() {
+    const container = document.getElementById('pureNumbersContainer');
+    if (!container) return;
+    container.innerHTML = '';
+    getDisplayOrder().forEach(type => {
+        const count = globalCounts[type] || 0;
+        // Auto and Overload only earn a slot once they actually occurred.
+        if ((type === 12 || type === 10) && count === 0) return;
+
+        const span = document.createElement('span');
+        span.className = 'pure-number';
+        const definition = getMarginDefinition(type);
+        span.style.color = definition.color;
+        span.title = definition.label;
+
+        const label = document.createElement('span');
+        label.className = 'pure-number-label';
+        label.innerText = definition.label;
+
+        const value = document.createElement('span');
+        value.className = 'pure-number-value';
+        value.innerText = count;
+
+        span.appendChild(label);
+        span.appendChild(value);
+        container.appendChild(span);
+    });
+}
+
 
 // Both ratios are always on screen: P ratio (Perfect through XPerfect) and
 // XPerfect ratio (XPerfect only). They share the same denominator, so the two

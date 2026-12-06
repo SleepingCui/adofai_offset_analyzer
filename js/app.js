@@ -2,6 +2,7 @@
 // all DOM event wiring. Loaded last, after every chart and parser above it.
 
 document.getElementById('resetZoom').addEventListener('click', () => {
+    clearScatterPinnedView();
     if (myChart) {
         myChart.resetZoom();
     }
@@ -395,6 +396,24 @@ document.getElementById('scatterDynamicBandsCheckbox')?.addEventListener('change
 });
 
 syncDynamicBandsVisibility();
+
+document.getElementById('scatterFollowLiveCheckbox')?.addEventListener('change', (event) => {
+    if (!event.target.checked) clearScatterPinnedView();
+    syncScatterWindowVisibility();
+    renderScatterChart();
+});
+
+document.getElementById('scatterWindowInput')?.addEventListener('change', () => {
+    clearScatterPinnedView();
+    renderScatterChart();
+});
+
+document.getElementById('scatterFollowResume')?.addEventListener('click', () => {
+    clearScatterPinnedView();
+    renderScatterChart();
+});
+
+syncScatterWindowVisibility();
 
 document.getElementById('pointSizeSlider')?.addEventListener('input', (e) => {
     pointSize = parseInt(e.target.value, 10) || 1;

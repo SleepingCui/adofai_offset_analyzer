@@ -65,6 +65,79 @@
 
 <main class="app-main">
 <div class="page-toolbar" id="pageToolbar">
+    <div class="live-menu" id="liveMenu">
+        <button class="icon-btn live-toggle" id="liveToggle" type="button"
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="livePanel"
+            data-i18n-title="liveTitle" title="实时击打" aria-label="实时击打">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="2.4"></circle>
+                <path d="M7.7 7.7a6.1 6.1 0 0 0 0 8.6M16.3 16.3a6.1 6.1 0 0 0 0-8.6"></path>
+                <path d="M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 19.4a10.5 10.5 0 0 0 0-14.8"></path>
+            </svg>
+            <span class="live-dot" data-state="idle" aria-hidden="true"></span>
+        </button>
+        <div class="live-panel" id="livePanel" role="dialog" aria-labelledby="livePanelTitle" hidden>
+            <div class="live-panel-head">
+                <strong id="livePanelTitle" data-i18n="liveTitle">实时击打</strong>
+                <span class="live-status" id="liveStatus" data-state="idle" data-i18n="liveStatusIdle">未连接</span>
+            </div>
+            <div class="live-row">
+                <label class="live-field" for="livePortInput">
+                    <span data-i18n="livePort">端口</span>
+                    <input type="number" id="livePortInput" min="1" max="65535" step="1" value="17832" inputmode="numeric">
+                </label>
+                <button class="btn live-connect" id="liveConnect" type="button" data-i18n="liveConnect">连接</button>
+                <button class="btn btn-reset" id="liveDisconnect" type="button" data-i18n="liveDisconnect" hidden>断开</button>
+            </div>
+            <div class="live-row live-row-tight">
+                <label class="live-check">
+                    <input type="checkbox" id="liveAutoReconnect" checked>
+                    <span data-i18n="liveAutoReconnect">断线自动重连</span>
+                </label>
+                <button class="live-link" id="livePause" type="button" hidden>暂停绘制</button>
+            </div>
+            <div class="live-row">
+                <label class="live-field" for="liveIntervalInput">
+                    <span data-i18n="liveInterval">刷新间隔</span>
+                    <input type="number" id="liveIntervalInput" min="10" max="2000" step="10" value="100" inputmode="numeric">
+                    <span class="live-unit">ms</span>
+                </label>
+            </div>
+            <div class="live-stats" id="liveStats" hidden></div>
+            <details class="live-stream" id="liveStreamDetails">
+                <summary data-i18n="streamSectionTitle">直播视图（OBS）</summary>
+                <div class="live-stream-body">
+                    <div class="live-row">
+                        <label class="live-field" for="streamPreset">
+                            <span data-i18n="streamPresetLabel">内容</span>
+                            <select id="streamPreset">
+                                <option value="overview" data-i18n="streamPresetOverview" selected>概览（统计 + 判定）</option>
+                                <option value="scatter" data-i18n="streamPresetScatter">偏移散点图</option>
+                                <option value="stats,judge,scatter" data-i18n="streamPresetFull">统计 + 散点</option>
+                                <option value="all" data-i18n="streamPresetAll">全部图表</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="live-row live-row-tight">
+                        <label class="live-check">
+                            <input type="checkbox" id="streamTransparent" checked>
+                            <span data-i18n="streamTransparent">透明背景</span>
+                        </label>
+                    </div>
+                    <div class="live-row">
+                        <input class="live-url" id="streamUrlInput" readonly aria-label="OBS browser source URL">
+                    </div>
+                    <div class="live-row live-row-tight">
+                        <button class="btn btn-reset" id="streamCopy" type="button" data-i18n="streamCopy">复制地址</button>
+                        <a class="live-link" id="streamOpen" target="_blank" rel="noopener" data-i18n="streamOpen">打开预览</a>
+                    </div>
+                    <p class="live-hint" data-i18n="streamHint">在 OBS 里添加「浏览器」源，把上面的地址粘贴进去；透明背景可以直接叠在游戏画面上，不遮挡任何东西。</p>
+                    <p class="live-hint live-params" data-i18n="streamParamsHint">参数：charts（概览/散点/全部）、bg=transparent、title=1、status=1、interval=刷新间隔、window=跟随秒数、theme、lang、live=端口</p>
+                </div>
+            </details>
+            <p class="live-hint" id="liveHint" data-i18n="liveHint">先在游戏内的 TimingShow 设置中开启“启用实时击打传输”，再点连接。</p>
+        </div>
+    </div>
     <div class="lang-menu" id="langMenu">
         <button class="icon-btn lang-toggle" id="langToggle" type="button"
             aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenuPanel"
@@ -275,6 +348,15 @@
                                     <input type="checkbox" id="scatterBpmMarksCheckbox">
                                     <span data-i18n="bpmMarks">标记 BPM 变化</span>
                                 </label>
+                                <label class="scatter-setting-row">
+                                    <input type="checkbox" id="scatterFollowLiveCheckbox" checked>
+                                    <span data-i18n="followLiveScroll">实时滚动</span>
+                                </label>
+                                <label class="scatter-setting-row" id="scatterWindowRow">
+                                    <span data-i18n="scrollWindow">窗口</span>
+                                    <input type="number" id="scatterWindowInput" min="2" max="120" step="1" value="10" inputmode="numeric">
+                                    <span>s</span>
+                                </label>
                                 <label class="scatter-setting-row scatter-setting-range">
                                     <span data-i18n="pointSize">点大小</span>
                                     <input type="range" id="pointSizeSlider" min="1" max="10" step="1" value="2">
@@ -293,6 +375,7 @@
                         <input type="number" id="maxOffsetInput" placeholder="+∞" step="any" class="filter-input">
                         <span id="rangeUnit2">ms</span>
                         <button class="btn-sm" id="btnResetRange" data-i18n="reset">重置</button>
+                        <button class="btn-sm scatter-follow-resume" id="scatterFollowResume" data-i18n="followResume" hidden>回到跟随</button>
                         <span id="inRangeCountBadge" class="in-range-count-badge"></span>
                     </div>
                 </div>
@@ -909,6 +992,8 @@
 <script src="js/data.js"></script>
 <script src="js/log-parser.js"></script>
 <script src="js/app.js"></script>
+<script src="js/live.js"></script>
+<script src="js/stream.js"></script>
 <script src="js/export.js"></script>
 
 </body>

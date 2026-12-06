@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADOFAI Offset Analyzer · Live</title>
+    <script>
+        // Short entry point for OBS browser sources: stream.html?charts=scatter
+        // is index.html?stream=1&charts=scatter. Kept as a redirect instead of a
+        // second copy so there is only one page to maintain; relative, so it
+        // works from GitHub Pages and from a local checkout alike.
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            params.set('stream', '1');
+            window.location.replace('./?' + params.toString());
+        })();
+    </script>
+</head>
+<body style="margin:0;background:#101010"></body>
+</html>
