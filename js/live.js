@@ -20,7 +20,10 @@
 // showing a run with a hole in it. A seq that skips forward mid-stream means the
 // same thing, and is handled the same way.
 
+const LIVE_DEFAULT_HOST = '127.0.0.1';
 const LIVE_DEFAULT_PORT = 17832;
+const LIVE_PROBE_TIMEOUT_MS = 1500;
+const LIVE_PROBE_SPAN = 9;
 const LIVE_STORAGE_KEY = 'adofai-live-v1';
 const LIVE_CONNECT_TIMEOUT_MS = 12000;
 const LIVE_MAX_RESYNCS = 3;
@@ -66,7 +69,10 @@ const LIVE_STATUS_KEYS = {
 };
 
 const liveState = {
+    host: LIVE_DEFAULT_HOST,
     port: LIVE_DEFAULT_PORT,
+    probeFoundPort: 0,
+    probeMissed: false,
     intervalMs: LIVE_DEFAULT_INTERVAL_MS,
     autoReconnect: true,
     autoConnect: false,
@@ -105,6 +111,64 @@ function liveEl(id) {
     return document.getElementById(id);
 }
 
+// The host box takes a hostname or an IP literal, never a URL.
+function liveHostOk(host) {
+    if (typeof host !== 'string') return false;
+    const value = host.trim();
+    return value.length > 0 && !/[\s/\\]/.test(value);
+}
+
+// An IPv6 literal has to be bracketed before it goes into a URL.
+function liveHostPart(host) {
+    const value = String(host == null ? '' : host).trim();
+    if (value.indexOf(':') >= 0 && !/^\[.*\]$/.test(value)) return '[' + value + ']';
+    return value;
+}
+
+function liveAddress(host, port) {
+    return liveHostPart(host == null ? liveState.host : host) + ':' + (port == null ? liveState.port : port);
+}
+
+// The mod only sends Access-Control-Allow-Origin for file:// pages, localhost
+// and loopback; a page served from a LAN IP loads but its fetches fail.
+function liveOriginAllowed() {
+    if (window.location.protocol === 'file:') return true;
+    const origin = String(window.location.origin || '');
+    if (!origin || origin === 'null') return true;
+    try {
+        const host = new URL(origin).hostname;
+        return host === 'localhost' || host === '127.0.0.1';
+    } catch (err) {
+        return false;
+    }
+}
+
+// Accepts a bare port, host:port, or a bracketed IPv6 literal in ?live=.
+function liveParseTarget(raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    const target = { host: null, port: null };
+    if (!text) return target;
+    let host = null;
+    let portText = text;
+    if (text.charAt(0) === '[') {
+        const end = text.indexOf(']');
+        if (end > 0) {
+            host = text.slice(1, end);
+            portText = text.slice(end + 1).replace(/^:/, '');
+        }
+    } else {
+        const colon = text.lastIndexOf(':');
+        if (colon > 0) {
+            host = text.slice(0, colon);
+            portText = text.slice(colon + 1);
+        }
+    }
+    const port = Number(portText);
+    if (host && liveHostOk(host)) target.host = host;
+    if (Number.isInteger(port) && port > 0 && port <= 65535) target.port = port;
+    return target;
+}
+
 function liveLoadPrefs() {
     let stored = null;
     try {
@@ -115,6 +179,7 @@ function liveLoadPrefs() {
     if (!stored || typeof stored !== 'object') return;
     const port = Number(stored.port);
     if (Number.isInteger(port) && port > 0 && port <= 65535) liveState.port = port;
+    if (typeof stored.host === 'string' && liveHostOk(stored.host)) liveState.host = stored.host.trim();
     if (typeof stored.autoReconnect === 'boolean') liveState.autoReconnect = stored.autoReconnect;
     if (typeof stored.autoConnect === 'boolean') liveState.autoConnect = stored.autoConnect;
     if (typeof stored.followLatest === 'boolean') liveState.followLatest = stored.followLatest;
@@ -161,6 +226,7 @@ function liveNormalizeStreamPrefs(raw) {
 function liveSavePrefs() {
     try {
         localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify({
+            host: liveState.host,
             port: liveState.port,
             intervalMs: liveState.intervalMs,
             autoReconnect: liveState.autoReconnect,
@@ -259,7 +325,9 @@ function liveRefreshUi() {
     }
     if (panel) panel.hidden = !liveState.panelOpen;
     if (status) {
-        status.innerText = t(statusKey);
+        let text = t(statusKey);
+        if (liveState.active || liveState.status === 'ended') text += ' · ' + liveAddress();
+        status.innerText = text;
         status.dataset.state = liveState.status;
     }
 
@@ -268,6 +336,11 @@ function liveRefreshUi() {
     if (connectBtn) connectBtn.hidden = liveState.active;
     if (disconnectBtn) disconnectBtn.hidden = !liveState.active;
 
+    const hostInput = liveEl('liveHostInput');
+    if (hostInput) {
+        hostInput.disabled = liveState.active;
+        if (document.activeElement !== hostInput) hostInput.value = liveState.host;
+    }
     const portInput = liveEl('livePortInput');
     if (portInput) {
         portInput.disabled = liveState.active;
@@ -329,8 +402,13 @@ function liveRefreshUi() {
     const hint = liveEl('liveHint');
     if (hint) {
         const failed = Boolean(liveState.error);
-        hint.hidden = liveState.active && !failed;
-        hint.innerText = failed ? `${t('liveStatusError')}: ${liveState.error}` : t('liveHint');
+        const probeNotice = !failed && liveState.probeFoundPort
+            ? t('liveProbeFoundPort').replace('{port}', String(liveState.probeFoundPort))
+            : '';
+        hint.hidden = liveState.active && !failed && !probeNotice;
+        hint.innerText = failed
+            ? `${t('liveStatusError')}: ${liveState.error}`
+            : (probeNotice || t('liveHint'));
         hint.classList.toggle('is-error', failed);
     }
 }
@@ -607,7 +685,7 @@ function liveHandleLine(line) {
 
 async function liveStreamOnce() {
     const since = Math.max(0, Math.floor(liveState.lastSeq));
-    const url = `http://127.0.0.1:${liveState.port}/live?since=${since}`;
+    const url = `http://${liveHostPart(liveState.host)}:${liveState.port}/live?since=${since}`;
     const controller = new AbortController();
     liveState.controller = controller;
 
@@ -628,6 +706,8 @@ async function liveStreamOnce() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     if (!response.body) throw new Error(t('liveUnsupported'));
 
+    // The stream is up, so a failed probe no longer explains future errors.
+    liveState.probeMissed = false;
     if (liveState.status !== 'live') liveSetStatus('live');
 
     const reader = response.body.getReader();
@@ -669,12 +749,73 @@ function liveSleep(ms) {
 function liveErrorMessage(error) {
     if (!error) return t('liveStatusError');
     const message = String(error.message || error);
-    // Chrome and Firefox word a refused loopback fetch quite differently; the
-    // panel should not read like a stack trace either way.
+    // Chrome and Firefox word a refused fetch quite differently; the panel
+    // should name the actual address and say why it is most likely failing.
     if (/failed to fetch|networkerror|load failed/i.test(message)) {
-        return `${t('liveStatusError')} (127.0.0.1:${liveState.port})`;
+        if (!liveOriginAllowed()) return t('liveCorsBlocked');
+        if (liveState.probeMissed) return t('liveProbeMissing').replace('{address}', liveAddress());
+        return t('liveConnectFailed').replace('{address}', liveAddress());
     }
+    if (/\b403\b/.test(message)) return t('liveCorsBlocked');
     return message;
+}
+
+// One short probe before connecting: the mod may have bound a different port
+// (0 = random, or a taken port shifted by up to +9). Failure is not fatal; the
+// normal connect path then reports what went wrong.
+async function liveProbeStatus(host, port, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs));
+    try {
+        const response = await fetch(`http://${liveHostPart(host)}:${port}/status`, {
+            cache: 'no-store',
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) return null;
+        return await response.json();
+    } catch (err) {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function liveProbe(generation) {
+    const requested = liveState.port;
+    const deadline = Date.now() + LIVE_PROBE_TIMEOUT_MS;
+    for (let offset = 0; offset <= LIVE_PROBE_SPAN; offset++) {
+        const candidate = requested + offset;
+        if (candidate > 65535) break;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const status = await liveProbeStatus(liveState.host, candidate, remaining);
+        if (!liveState.active || liveState.loop !== generation) return;
+        if (status && status.running === true) {
+            const actual = Number(status.port);
+            const port = Number.isInteger(actual) && actual > 0 && actual <= 65535 ? actual : candidate;
+            liveState.port = port;
+            liveState.probeFoundPort = port !== requested ? port : 0;
+            liveState.probeMissed = false;
+            liveSavePrefs();
+            // The user may still be focused on the port box after pressing
+            // Enter; the discovered port is the truth, so write it regardless.
+            const portInput = liveEl('livePortInput');
+            if (portInput) portInput.value = String(port);
+            // The OBS URL carries the port, so adopt the discovered one there too.
+            liveRefreshStreamUrl();
+            liveRefreshUi();
+            return;
+        }
+    }
+    if (!liveState.active || liveState.loop !== generation) return;
+    liveState.probeMissed = true;
+}
+
+async function liveStart(generation) {
+    await liveProbe(generation);
+    if (!liveState.active || liveState.loop !== generation) return;
+    liveRunLoop(generation);
 }
 
 async function liveRunLoop(generation) {
@@ -713,17 +854,31 @@ async function liveRunLoop(generation) {
     }
 }
 
-function liveConnect(port) {
+function liveConnect(port, host) {
     const next = Number(port);
     if (!Number.isInteger(next) || next <= 0 || next > 65535) {
         liveState.error = t('liveBadPort');
         liveSetStatus('error');
         return;
     }
+    const nextHost = host == null ? liveState.host : String(host).trim();
+    if (!liveHostOk(nextHost)) {
+        liveState.error = t('liveBadHost');
+        liveSetStatus('error');
+        return;
+    }
+    // The target is always plain http; an https page would be blocked before
+    // the request leaves the browser, so say that instead of "Failed to fetch".
+    if (window.location.protocol === 'https:') {
+        liveState.error = t('liveMixedContent');
+        liveSetStatus('error');
+        return;
+    }
 
+    liveState.host = nextHost;
     liveState.port = next;
     liveSavePrefs();
-    // The OBS URL carries the port, so a reconnect has to update it.
+    // The OBS URL carries the address, so a reconnect has to update it.
     liveRefreshStreamUrl();
     liveStopStream('idle');
     liveResetData();
@@ -733,10 +888,12 @@ function liveConnect(port) {
     liveState.session = 0;
     liveState.error = '';
     liveState.status = 'connecting';
+    liveState.probeFoundPort = 0;
+    liveState.probeMissed = false;
 
     const generation = liveState.loop;
     liveRefreshUi();
-    liveRunLoop(generation);
+    liveStart(generation);
 }
 
 function liveStopStream(status) {
@@ -746,6 +903,7 @@ function liveStopStream(status) {
     liveState.active = false;
     liveState.status = status || 'idle';
     liveState.error = '';
+    liveState.probeFoundPort = 0;
     liveState.loop++;
     if (liveState.dirty && liveState.header) liveCommit();
     if (liveState.commitTimer) {
@@ -773,6 +931,15 @@ function liveTogglePanel(open) {
     liveRefreshUi();
 }
 
+function liveConnectFromPanel() {
+    const hostInput = liveEl('liveHostInput');
+    const portInput = liveEl('livePortInput');
+    liveConnect(
+        portInput ? portInput.value : liveState.port,
+        hostInput ? hostInput.value : liveState.host
+    );
+}
+
 function liveInit() {
     liveLoadPrefs();
     liveRefreshUi();
@@ -787,12 +954,7 @@ function liveInit() {
     }
 
     const connectBtn = liveEl('liveConnect');
-    if (connectBtn) {
-        connectBtn.addEventListener('click', () => {
-            const input = liveEl('livePortInput');
-            liveConnect(input ? input.value : liveState.port);
-        });
-    }
+    if (connectBtn) connectBtn.addEventListener('click', liveConnectFromPanel);
 
     const disconnectBtn = liveEl('liveDisconnect');
     if (disconnectBtn) {
@@ -800,13 +962,15 @@ function liveInit() {
     }
 
     const portInput = liveEl('livePortInput');
-    if (portInput) {
-        portInput.addEventListener('keydown', event => {
+    const hostInput = liveEl('liveHostInput');
+    [portInput, hostInput].forEach(input => {
+        if (!input) return;
+        input.addEventListener('keydown', event => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            liveConnect(portInput.value);
+            liveConnectFromPanel();
         });
-    }
+    });
 
     const autoReconnect = liveEl('liveAutoReconnect');
     if (autoReconnect) {
@@ -956,11 +1120,14 @@ function liveInit() {
     // pre-empted here.
     const params = new URLSearchParams(window.location.search);
     const portParam = params.get('live');
+    const hostParam = params.get('host');
+    const explicitHost = hostParam && liveHostOk(hostParam) ? hostParam.trim() : '';
     if (portParam !== null) {
-        const port = Number(portParam);
-        liveConnect(Number.isInteger(port) && port > 0 && port <= 65535 ? port : LIVE_DEFAULT_PORT);
+        const target = liveParseTarget(portParam);
+        // An explicit &host= wins over the host embedded in ?live=.
+        liveConnect(target.port || LIVE_DEFAULT_PORT, explicitHost || target.host || liveState.host);
     } else if (liveState.autoConnect && params.get('stream') !== '1' && params.get('source') === null) {
-        liveConnect(liveState.port);
+        liveConnect(liveState.port, explicitHost || liveState.host);
     }
 }
 

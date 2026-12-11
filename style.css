@@ -2954,6 +2954,19 @@ border-color: var(--accent-color);
 opacity: 0.6;
 }
 
+/* The address row packs a host and a port, so the buttons wrap below it. */
+.live-address-row {
+flex-wrap: wrap;
+}
+
+#liveHostInput {
+width: 128px;
+}
+
+#livePortInput {
+width: 64px;
+}
+
 .live-unit {
 color: var(--text-faint);
 font-size: 0.72rem;

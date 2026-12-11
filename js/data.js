@@ -47,7 +47,7 @@ function processOffsetRecords(offsets, timeFirst, options = {}) {
         const rawIndex = timeFirst ? 2 : 1;
         const judgeIndex = timeFirst ? 3 : 2;
         const xpIndex = timeFirst ? 4 : 3;
-        const native = Number(item[valueIndex]);
+        const native = item[valueIndex] == null ? NaN : Number(item[valueIndex]);
         const rawCode = item.length > rawIndex && item[rawIndex] != null ? Number(item[rawIndex]) : null;
         const hasJudgeCode = item.length > judgeIndex && item[judgeIndex] != null;
         const judgeCode = hasJudgeCode ? Number(item[judgeIndex]) : normalizeLegacyJudgeCode(rawCode);

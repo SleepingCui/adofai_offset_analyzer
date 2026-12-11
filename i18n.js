@@ -217,7 +217,7 @@ const I18N_STRINGS = {
         aiHurstAnti: 'H 明显低于 0.5，偏差倾向回归均值。',
         aiHurstRandom: 'H 接近 0.5，接近随机游走。',
         aiHurstUnclear: 'H 与 0.5 的差距不足以判断。',
-        liveTitle: '实时击打', livePort: '端口', liveConnect: '连接', liveDisconnect: '断开', liveInterval: '刷新间隔',
+        liveTitle: '实时击打', liveHostLabel: '主机', livePort: '端口', liveConnect: '连接', liveDisconnect: '断开', liveInterval: '刷新间隔',
         streamSectionTitle: '直播视图（OBS）', streamPresetLabel: '内容',
         streamItemStats: '统计', streamItemJudge: '判定', streamSelectAll: '全选', streamSelectNone: '清空',
         streamTransparent: '透明背景', streamCopy: '复制地址', streamCopied: '已复制', streamOpen: '打开预览',
@@ -228,10 +228,15 @@ const I18N_STRINGS = {
         streamParamsHint: '参数：charts（逗号分隔，stats、judge 或任意图表名，all=全部，none=不显示）、bg=transparent、title=1、status=1、theme=dark|light、scale=缩放(%)、interval=刷新间隔(ms)、window=跟随秒数、lang、live=端口',
         liveAutoReconnect: '断线自动重连', liveAutoConnect: '打开页面自动连接', livePause: '暂停绘制', liveResume: '恢复绘制',
         liveViewSection: '实时显示', liveFollowLatest: '散点图跟随最新', liveFollowWindow: '窗口',
-        liveHint: '先在游戏内的 TimingShow 设置中开启“启用实时击打传输”，再点连接。',
+        liveHint: '先在游戏内的 TimingShow 设置中开启“启用实时击打传输”，再点连接；地址可以是 127.0.0.1 或局域网 IP。',
         liveStatusIdle: '未连接', liveStatusConnecting: '连接中…', liveStatusLive: '实时接收中',
         liveStatusEnded: '本局已结束，等待下一局', liveStatusError: '连接失败',
-        liveHits: '{hits} 键 · 第 {session} 局', liveUnsupported: '浏览器不支持流式读取', liveBadPort: '端口无效'
+        liveHits: '{hits} 键 · 第 {session} 局', liveUnsupported: '浏览器不支持流式读取', liveBadPort: '端口无效',
+        liveBadHost: '主机地址无效', liveMixedContent: '本页是 HTTPS，mod 是 HTTP，浏览器会按混合内容拦截；请用本地文件或 http 打开本页。',
+        liveCorsBlocked: 'mod 只接受 file://、localhost、127.0.0.1 与内置分析器地址的跨域请求；从局域网 IP 打开的页面请改用本地文件。',
+        liveConnectFailed: '无法连接 {address}，确认 mod 已开启实时传输、监听地址一致、防火墙放行。',
+        liveProbeFoundPort: '已在 {port} 发现实时服务',
+        liveProbeMissing: '无法连接 {address}：未在该端口及后续端口发现实时服务；确认 mod 已开启实时传输、监听地址一致、防火墙放行。'
     },
     en: {
         importFile: 'Import File', resetZoom: 'Reset Zoom', clear: 'Clear', themeToggle: 'Toggle theme', languageTitle: 'Language',
@@ -451,7 +456,7 @@ const I18N_STRINGS = {
         aiHurstAnti: 'H is clearly below 0.5: deviations revert toward the mean.',
         aiHurstRandom: 'H is close to 0.5: near a random walk.',
         aiHurstUnclear: 'H is too close to 0.5 to call.',
-        liveTitle: 'Live hits', livePort: 'Port', liveConnect: 'Connect', liveDisconnect: 'Disconnect', liveInterval: 'Refresh interval',
+        liveTitle: 'Live hits', liveHostLabel: 'Host', livePort: 'Port', liveConnect: 'Connect', liveDisconnect: 'Disconnect', liveInterval: 'Refresh interval',
         streamSectionTitle: 'Stream view (OBS)', streamPresetLabel: 'Content',
         streamItemStats: 'Stats', streamItemJudge: 'Judgments', streamSelectAll: 'Select all', streamSelectNone: 'Clear',
         streamTransparent: 'Transparent background', streamCopy: 'Copy URL', streamCopied: 'Copied', streamOpen: 'Open preview',
@@ -462,10 +467,15 @@ const I18N_STRINGS = {
         streamParamsHint: 'Options: charts (comma list of stats, judge or any chart key; all = everything, none = nothing), bg=transparent, title=1, status=1, theme=dark|light, scale=zoom %, interval=refresh ms, window=follow seconds, lang, live=port',
         liveAutoReconnect: 'Reconnect if dropped', liveAutoConnect: 'Auto-connect on open', livePause: 'Pause drawing', liveResume: 'Resume drawing',
         liveViewSection: 'Live view', liveFollowLatest: 'Scatter follows latest', liveFollowWindow: 'Window',
-        liveHint: 'Enable "Live Hit Streaming" in the TimingShow settings first, then connect.',
+        liveHint: 'Enable "Live Hit Streaming" in the TimingShow settings first, then connect. The address can be 127.0.0.1 or a LAN IP.',
         liveStatusIdle: 'Not connected', liveStatusConnecting: 'Connecting…', liveStatusLive: 'Receiving hits',
         liveStatusEnded: 'Run finished, waiting for the next', liveStatusError: 'Connection failed',
-        liveHits: '{hits} hits · session {session}', liveUnsupported: 'This browser cannot stream responses', liveBadPort: 'Invalid port'
+        liveHits: '{hits} hits · session {session}', liveUnsupported: 'This browser cannot stream responses', liveBadPort: 'Invalid port',
+        liveBadHost: 'Invalid host', liveMixedContent: 'This page is HTTPS and the mod is HTTP, so the browser blocks the request as mixed content; open this page from a local file or over http.',
+        liveCorsBlocked: 'The mod only allows cross-origin requests from file://, localhost, 127.0.0.1 and its built-in analyzer; a page opened from a LAN IP should be opened as a local file instead.',
+        liveConnectFailed: 'Cannot reach {address}; make sure live streaming is enabled in the mod, the listen address matches, and the firewall allows it.',
+        liveProbeFoundPort: 'Found the live service on {port}',
+        liveProbeMissing: 'Cannot reach {address}: no live service found there or on the next ports; make sure live streaming is enabled in the mod, the listen address matches, and the firewall allows it.'
     },
     kr: {
         importFile: '파일 가져오기', resetZoom: '줌 초기화', clear: '비우기', themeToggle: '테마 전환', languageTitle: '언어',
@@ -685,7 +695,7 @@ const I18N_STRINGS = {
         aiHurstAnti: 'H가 0.5보다 확실히 낮아 평균으로 회귀하는 경향이 있습니다.',
         aiHurstRandom: 'H가 0.5에 가까워 무작위 보행에 가깝습니다.',
         aiHurstUnclear: 'H가 0.5와 구분되지 않습니다.',
-        liveTitle: '실시간 타격', livePort: '포트', liveConnect: '연결', liveDisconnect: '연결 끊기', liveInterval: '새로 고침 간격',
+        liveTitle: '실시간 타격', liveHostLabel: '호스트', livePort: '포트', liveConnect: '연결', liveDisconnect: '연결 끊기', liveInterval: '새로 고침 간격',
         streamSectionTitle: '방송 화면 (OBS)', streamPresetLabel: '내용',
         streamItemStats: '통계', streamItemJudge: '판정', streamSelectAll: '전체 선택', streamSelectNone: '비우기',
         streamShowTitle: '제목 표시', streamShowStatus: '상태 표시',
@@ -696,9 +706,14 @@ const I18N_STRINGS = {
         streamParamsHint: '옵션: charts(쉼표 구분, stats·judge 또는 차트 이름, all=전체, none=표시 안 함), bg=transparent, title=1, status=1, theme=dark|light, scale=확대(%), interval=새로 고침(ms), window=따라가기(초), lang, live=포트',
         liveAutoReconnect: '끊기면 자동 재연결', liveAutoConnect: '페이지 열 때 자동 연결', livePause: '그리기 일시정지', liveResume: '그리기 재개',
         liveViewSection: '실시간 표시', liveFollowLatest: '산점도 최신 따라가기', liveFollowWindow: '윈도우',
-        liveHint: '먼저 TimingShow 설정에서 "실시간 타격 스트리밍"을 켠 뒤 연결하세요.',
+        liveHint: '먼저 TimingShow 설정에서 "실시간 타격 스트리밍"을 켠 뒤 연결하세요. 주소는 127.0.0.1 또는 LAN IP를 사용할 수 있습니다.',
         liveStatusIdle: '연결되지 않음', liveStatusConnecting: '연결 중…', liveStatusLive: '실시간 수신 중',
         liveStatusEnded: '곡 종료, 다음 곡 대기 중', liveStatusError: '연결 실패',
-        liveHits: '{hits} 타 · {session}번째 세션', liveUnsupported: '이 브라우저는 스트리밍을 지원하지 않습니다', liveBadPort: '잘못된 포트'
+        liveHits: '{hits} 타 · {session}번째 세션', liveUnsupported: '이 브라우저는 스트리밍을 지원하지 않습니다', liveBadPort: '잘못된 포트',
+        liveBadHost: '잘못된 호스트', liveMixedContent: '이 페이지는 HTTPS이고 mod는 HTTP라서 브라우저가 혼합 콘텐츠로 차단합니다. 로컬 파일이나 http로 페이지를 여세요.',
+        liveCorsBlocked: 'mod는 file://, localhost, 127.0.0.1 및 내장 분석기 주소의 교차 출처 요청만 허용합니다. LAN IP에서 연 페이지는 로컬 파일로 여세요.',
+        liveConnectFailed: '{address}에 연결할 수 없습니다. mod의 실시간 전송이 켜져 있는지, 수신 주소가 일치하는지, 방화벽이 허용하는지 확인하세요.',
+        liveProbeFoundPort: '{port}에서 실시간 서비스를 찾았습니다',
+        liveProbeMissing: '{address}에 연결할 수 없습니다. 해당 포트와 다음 포트에서 실시간 서비스를 찾지 못했습니다. mod의 실시간 전송이 켜져 있는지, 수신 주소가 일치하는지, 방화벽이 허용하는지 확인하세요.'
     }
 };

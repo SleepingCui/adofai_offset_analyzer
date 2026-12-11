@@ -172,11 +172,18 @@
         // live.js already connects when ?live= is present; a stream view without
         // data is useless, so fall back to the default port.
         if (!liveState.active) {
-            liveConnect(params.get('live') || LIVE_DEFAULT_PORT);
+            var target = (typeof liveParseTarget === 'function')
+                ? liveParseTarget(params.get('live'))
+                : { host: null, port: null };
+            var hostParam = params.get('host');
+            var host = (hostParam && typeof liveHostOk === 'function' && liveHostOk(hostParam))
+                ? hostParam.trim()
+                : (target.host || (typeof LIVE_DEFAULT_HOST === 'string' ? LIVE_DEFAULT_HOST : '127.0.0.1'));
+            liveConnect(target.port || LIVE_DEFAULT_PORT, host);
         }
     });
-// Builds the URL the live panel hands to OBS, so a pasted source keeps the
-    // chosen panels, the tuning and the port the mod actually listens on.
+    // Builds the URL the live panel hands to OBS, so a pasted source keeps the
+    // chosen panels, the tuning and the address the mod actually listens on.
     // index.html, not './': on a file:// page a directory URL lists the folder.
     function buildStreamUrl() {
         var url = new URL(window.location.href);
@@ -187,6 +194,8 @@
         };
         var port = (typeof liveState !== 'undefined' && liveState.port) ||
             (typeof LIVE_DEFAULT_PORT === 'number' ? LIVE_DEFAULT_PORT : 17832);
+        var host = (typeof liveState !== 'undefined' && liveState.host) ||
+            (typeof LIVE_DEFAULT_HOST === 'string' ? LIVE_DEFAULT_HOST : '127.0.0.1');
         var query = new URLSearchParams();
         query.set('stream', '1');
         query.set('charts', prefs.charts || 'none');
@@ -196,6 +205,8 @@
         if (prefs.theme && prefs.theme !== 'auto') query.set('theme', prefs.theme);
         if (prefs.scale && prefs.scale !== 100) query.set('scale', String(prefs.scale));
         query.set('live', String(port));
+        // Keep the OBS URL default short; only a non-loopback host has to travel.
+        if (host !== '127.0.0.1') query.set('host', host);
         // OBS has its own localStorage, so the panel's tuning has to travel in
         // the URL or the source would render at this browser's defaults.
         if (typeof liveState !== 'undefined') {

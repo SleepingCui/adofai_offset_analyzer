@@ -81,7 +81,11 @@
                 <strong id="livePanelTitle" data-i18n="liveTitle">实时击打</strong>
                 <span class="live-status" id="liveStatus" data-state="idle" data-i18n="liveStatusIdle">未连接</span>
             </div>
-            <div class="live-row">
+            <div class="live-row live-address-row">
+                <label class="live-field" for="liveHostInput">
+                    <span data-i18n="liveHostLabel">主机</span>
+                    <input type="text" id="liveHostInput" value="127.0.0.1" placeholder="127.0.0.1" spellcheck="false">
+                </label>
                 <label class="live-field" for="livePortInput">
                     <span data-i18n="livePort">端口</span>
                     <input type="number" id="livePortInput" min="1" max="65535" step="1" value="17832" inputmode="numeric">
