@@ -9,12 +9,14 @@
 //       overview   stats + judge
 //       all        every chart
 //       judgement  the judgment pie chart
+//       none       nothing (an empty scene)
 //       any other name is a chart key (scatter, miss, rolling, heatmap, ...)
 //   &bg=transparent    drop the page and panel backgrounds (OBS overlays)
 //   &title=1           keep the page title
 //   &status=1          connection badge in the corner (off by default)
 //   &theme=dark|light  &lang=zh|en|kr
 //   &interval=100      render interval in ms, &window=10 rolling seconds
+//   &scale=125         zoom the page (percent; for a 1080p capture canvas)
 //
 // Without ?live=PORT the view connects to the default port on its own, so a
 // source URL can be as short as stream.html?charts=scatter.
@@ -45,6 +47,7 @@
         }
         var wanted = new Set();
         names.forEach(function (name) {
+            if (name === 'none') return;
             if (name === 'all') {
                 CHART_SECTIONS.forEach(function (entry) { wanted.add(entry.key); });
                 wanted.add('stats');
@@ -74,6 +77,19 @@
     body.classList.toggle('stream-no-charts', !hasCharts);
     body.classList.toggle('stream-hide-stats', !wanted.has('stats'));
     body.classList.toggle('stream-hide-judge', !wanted.has('judge'));
+
+    // ?scale= zooms the whole capture page, which is the quickest way to make a
+    // 1080p scene read from the back of the room. Chromium (and therefore OBS)
+    // applies a root zoom as a page zoom, so a 100vh scene still covers the
+    // source; --stream-scale lets the stylesheet divide viewport units by it,
+    // since CSS zoom scales lengths but leaves vw/vh at their unscaled size.
+    var scaleParam = Number(params.get('scale'));
+    var pageScale = Number.isFinite(scaleParam) && scaleParam > 0
+        ? (scaleParam > 10 ? scaleParam / 100 : scaleParam)
+        : 1;
+    pageScale = Math.min(3, Math.max(0.5, pageScale));
+    document.documentElement.style.zoom = pageScale === 1 ? '' : String(pageScale);
+    document.documentElement.style.setProperty('--stream-scale', String(pageScale));
 
     // A few charts stretch to fill the scene; dozens would each collapse to a
     // sliver, so past this many they keep their natural height and scroll.
@@ -128,9 +144,12 @@
         var seconds = Number(params.get('window'));
         var input = document.getElementById('scatterWindowInput');
         if (input && seconds > 0 && window.isFinite(seconds)) {
-            var min = Number(input.min) || 2;
-            var max = Number(input.max) || 120;
-            input.value = String(Math.min(max, Math.max(min, Math.round(seconds))));
+            var min = Number(input.min) || LIVE_FOLLOW_MIN_SECONDS;
+            var max = Number(input.max) || LIVE_FOLLOW_MAX_SECONDS;
+            var value = Math.min(max, Math.max(min, Math.round(seconds)));
+            input.value = String(value);
+            // Keep the panel and the next generated URL on the same window.
+            liveState.followWindow = value;
         }
     }
 
@@ -156,18 +175,33 @@
             liveConnect(params.get('live') || LIVE_DEFAULT_PORT);
         }
     });
-// Builds the same URL the live panel shows, so a pasted OBS source keeps the
-    // user's language, refresh tuning and the port the mod actually listens on.
-    function buildStreamUrl(charts, transparent) {
-        var url = new URL('./', window.location.href);
+// Builds the URL the live panel hands to OBS, so a pasted source keeps the
+    // chosen panels, the tuning and the port the mod actually listens on.
+    // index.html, not './': on a file:// page a directory URL lists the folder.
+    function buildStreamUrl() {
+        var url = new URL(window.location.href);
+        url.hash = '';
+        url.search = '';
+        var prefs = (typeof liveState !== 'undefined' && liveState.stream) || {
+            charts: 'overview', transparent: true, title: false, status: true, theme: 'auto', scale: 100
+        };
         var port = (typeof liveState !== 'undefined' && liveState.port) ||
             (typeof LIVE_DEFAULT_PORT === 'number' ? LIVE_DEFAULT_PORT : 17832);
         var query = new URLSearchParams();
         query.set('stream', '1');
-        query.set('charts', charts || 'overview');
-        if (transparent !== false) query.set('bg', 'transparent');
-        query.set('status', '1');
+        query.set('charts', prefs.charts || 'none');
+        if (prefs.transparent !== false) query.set('bg', 'transparent');
+        if (prefs.title) query.set('title', '1');
+        if (prefs.status !== false) query.set('status', '1');
+        if (prefs.theme && prefs.theme !== 'auto') query.set('theme', prefs.theme);
+        if (prefs.scale && prefs.scale !== 100) query.set('scale', String(prefs.scale));
         query.set('live', String(port));
+        // OBS has its own localStorage, so the panel's tuning has to travel in
+        // the URL or the source would render at this browser's defaults.
+        if (typeof liveState !== 'undefined') {
+            if (liveState.followWindow) query.set('window', String(liveState.followWindow));
+            if (liveState.intervalMs) query.set('interval', String(liveState.intervalMs));
+        }
         if (typeof currentLang === 'string') query.set('lang', currentLang);
         url.search = query.toString();
         return url.toString();
@@ -207,22 +241,22 @@
 
     function initStreamPanel() {
         var details = document.getElementById('liveStreamDetails');
-        var preset = document.getElementById('streamPreset');
-        var transparent = document.getElementById('streamTransparent');
         var input = document.getElementById('streamUrlInput');
         var copyButton = document.getElementById('streamCopy');
         var openLink = document.getElementById('streamOpen');
-        if (!details || !preset || !input) return;
+        if (!details || !input) return;
 
         function refresh() {
-            var url = buildStreamUrl(preset.value, !transparent || transparent.checked);
+            var url = buildStreamUrl();
             input.value = url;
             input.title = url;
             if (openLink) openLink.setAttribute('href', url);
         }
 
-        preset.addEventListener('change', refresh);
-        if (transparent) transparent.addEventListener('change', refresh);
+        // live.js owns the panel controls (it knows the preferences); the URL is
+        // rebuilt whenever any of them changes.
+        window.refreshStreamUrl = refresh;
+
         // Opened later than page load, so refresh to pick up a port the user
         // connected to in the meantime.
         details.addEventListener('toggle', function () {

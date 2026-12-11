@@ -12,7 +12,9 @@
         (function () {
             var params = new URLSearchParams(window.location.search);
             params.set('stream', '1');
-            window.location.replace('./?' + params.toString());
+            // index.html, not './': a file:// directory URL lists the folder
+            // instead of opening the page.
+            window.location.replace('index.html?' + params.toString());
         })();
     </script>
 </head>

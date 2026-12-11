@@ -28,6 +28,35 @@ const LIVE_DEFAULT_INTERVAL_MS = 100;
 const LIVE_MIN_INTERVAL_MS = 10;
 const LIVE_MAX_INTERVAL_MS = 2000;
 
+// The scatter's follow window is shared by the panel, the scatter settings and
+// the stream URL; its bounds are declared in charts-scatter.js, loaded first.
+const LIVE_FOLLOW_DEFAULT = LIVE_FOLLOW_DEFAULT_SECONDS;
+const LIVE_FOLLOW_MIN = LIVE_FOLLOW_MIN_SECONDS;
+const LIVE_FOLLOW_MAX = LIVE_FOLLOW_MAX_SECONDS;
+
+// What a browser source shows when the user has never opened the panel. The
+// panel edits these and buildStreamUrl() (stream.js) reads them back.
+const LIVE_STREAM_DEFAULT_CHARTS = 'overview';
+const LIVE_STREAM_DEFAULT_SCALE = 100;
+const LIVE_STREAM_MIN_SCALE = 50;
+const LIVE_STREAM_MAX_SCALE = 200;
+const LIVE_STREAM_DEFAULTS = {
+    charts: LIVE_STREAM_DEFAULT_CHARTS,
+    transparent: true,
+    title: false,
+    status: true,
+    theme: 'auto',
+    scale: LIVE_STREAM_DEFAULT_SCALE
+};
+
+// The old preset names stay valid in hand-written URLs, so a source pasted
+// before the per-chart picker existed keeps rendering what it did.
+const LIVE_STREAM_ALIASES = {
+    overview: ['stats', 'judge'],
+    margins: ['judge'],
+    judgement: ['pie']
+};
+
 const LIVE_STATUS_KEYS = {
     idle: 'liveStatusIdle',
     connecting: 'liveStatusConnecting',
@@ -40,6 +69,11 @@ const liveState = {
     port: LIVE_DEFAULT_PORT,
     intervalMs: LIVE_DEFAULT_INTERVAL_MS,
     autoReconnect: true,
+    autoConnect: false,
+    followLatest: true,
+    followWindow: LIVE_FOLLOW_DEFAULT,
+    stream: Object.assign({}, LIVE_STREAM_DEFAULTS),
+    streamItemsLang: '',
     panelOpen: false,
     active: false,
     status: 'idle',
@@ -82,7 +116,11 @@ function liveLoadPrefs() {
     const port = Number(stored.port);
     if (Number.isInteger(port) && port > 0 && port <= 65535) liveState.port = port;
     if (typeof stored.autoReconnect === 'boolean') liveState.autoReconnect = stored.autoReconnect;
+    if (typeof stored.autoConnect === 'boolean') liveState.autoConnect = stored.autoConnect;
+    if (typeof stored.followLatest === 'boolean') liveState.followLatest = stored.followLatest;
+    if (stored.followWindow != null) liveState.followWindow = liveClampFollowWindow(stored.followWindow);
     if (stored.intervalMs != null) liveState.intervalMs = liveClampInterval(stored.intervalMs);
+    liveState.stream = liveNormalizeStreamPrefs(stored.stream);
 }
 
 function liveClampInterval(value) {
@@ -91,15 +129,116 @@ function liveClampInterval(value) {
     return Math.min(LIVE_MAX_INTERVAL_MS, Math.max(LIVE_MIN_INTERVAL_MS, ms));
 }
 
+// Seconds of hits kept behind the scatter's right edge while it follows.
+function liveClampFollowWindow(value) {
+    const seconds = Math.round(Number(value));
+    if (!Number.isFinite(seconds)) return LIVE_FOLLOW_DEFAULT;
+    return Math.min(LIVE_FOLLOW_MAX, Math.max(LIVE_FOLLOW_MIN, seconds));
+}
+
+// Percent zoom of the capture page; 100 leaves the scene untouched.
+function liveClampStreamScale(value) {
+    const scale = Math.round(Number(value));
+    if (!Number.isFinite(scale)) return LIVE_STREAM_DEFAULT_SCALE;
+    return Math.min(LIVE_STREAM_MAX_SCALE, Math.max(LIVE_STREAM_MIN_SCALE, scale));
+}
+
+// Anything read back from localStorage or a query string goes through here, so
+// one corrupt field cannot take the rest of the view down with it.
+function liveNormalizeStreamPrefs(raw) {
+    const prefs = Object.assign({}, LIVE_STREAM_DEFAULTS);
+    if (raw && typeof raw === 'object') {
+        if (typeof raw.charts === 'string' && raw.charts.trim()) prefs.charts = raw.charts.trim();
+        ['transparent', 'title', 'status'].forEach(key => {
+            if (typeof raw[key] === 'boolean') prefs[key] = raw[key];
+        });
+        if (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto') prefs.theme = raw.theme;
+        if (raw.scale != null) prefs.scale = liveClampStreamScale(raw.scale);
+    }
+    return prefs;
+}
+
 function liveSavePrefs() {
     try {
         localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify({
             port: liveState.port,
             intervalMs: liveState.intervalMs,
-            autoReconnect: liveState.autoReconnect
+            autoReconnect: liveState.autoReconnect,
+            autoConnect: liveState.autoConnect,
+            followLatest: liveState.followLatest,
+            followWindow: liveState.followWindow,
+            stream: liveState.stream
         }));
     } catch (err) {
         // Private mode or a full quota: the choice still holds for this page.
+    }
+}
+
+// The chart entries a stream URL can name: the two panels that are not charts
+// (stats, judge) plus every registered chart section, in page order.
+function liveStreamItems() {
+    const items = [
+        { key: 'stats', label: t('streamItemStats') },
+        { key: 'judge', label: t('streamItemJudge') }
+    ];
+    CHART_SECTIONS.forEach(entry => items.push({ key: entry.key, label: t(entry.titleKey) }));
+    return items;
+}
+
+// A stored charts value is a comma list. 'none' is the empty selection, 'all'
+// means every item, and the old preset names expand to what they used to show;
+// unknown names are kept so a URL naming a chart this build lacks still round-trips.
+function liveParseStreamCharts(raw) {
+    const wanted = new Set();
+    const names = String(raw == null ? '' : raw).split(',')
+        .map(name => name.trim().toLowerCase())
+        .filter(Boolean);
+    names.forEach(name => {
+        if (name === 'none') return;
+        if (name === 'all') {
+            liveStreamItems().forEach(item => wanted.add(item.key));
+            return;
+        }
+        (LIVE_STREAM_ALIASES[name] || [name]).forEach(key => wanted.add(key));
+    });
+    return wanted;
+}
+
+function liveSyncStreamContent() {
+    const list = liveEl('streamContentList');
+    if (!list) return;
+    const wanted = liveParseStreamCharts(liveState.stream.charts);
+    list.querySelectorAll('input[data-stream-key]').forEach(input => {
+        input.checked = wanted.has(input.dataset.streamKey);
+    });
+}
+
+// The labels are localized, so the list is rebuilt when the language changes;
+// otherwise only the ticks move.
+function liveRenderStreamContent() {
+    const list = liveEl('streamContentList');
+    if (!list) return;
+    const focusedKey = document.activeElement && document.activeElement.dataset
+        ? document.activeElement.dataset.streamKey
+        : null;
+    list.innerHTML = '';
+    liveStreamItems().forEach(item => {
+        const label = document.createElement('label');
+        label.className = 'live-check stream-content-item';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.dataset.streamKey = item.key;
+        const text = document.createElement('span');
+        text.innerText = item.label;
+        label.appendChild(input);
+        label.appendChild(text);
+        list.appendChild(label);
+    });
+    liveState.streamItemsLang = typeof currentLang === 'string' ? currentLang : '';
+    liveSyncStreamContent();
+    if (focusedKey) {
+        const again = list.querySelector('input[data-stream-key="' + focusedKey + '"]');
+        if (again) again.focus();
     }
 }
 
@@ -136,9 +275,39 @@ function liveRefreshUi() {
     }
     const autoReconnect = liveEl('liveAutoReconnect');
     if (autoReconnect) autoReconnect.checked = liveState.autoReconnect;
+    const autoConnect = liveEl('liveAutoConnect');
+    if (autoConnect) autoConnect.checked = liveState.autoConnect;
 
     const intervalInput = liveEl('liveIntervalInput');
     if (intervalInput && document.activeElement !== intervalInput) intervalInput.value = String(liveState.intervalMs);
+
+    const followLatest = liveEl('liveFollowLatest');
+    if (followLatest) followLatest.checked = liveState.followLatest;
+    const followWindow = liveEl('liveFollowWindowInput');
+    if (followWindow) {
+        followWindow.disabled = !liveState.followLatest;
+        if (document.activeElement !== followWindow) followWindow.value = String(liveState.followWindow);
+    }
+
+    const prefs = liveState.stream;
+    const contentList = liveEl('streamContentList');
+    if (contentList) {
+        if (liveState.streamItemsLang !== (typeof currentLang === 'string' ? currentLang : '')) {
+            liveRenderStreamContent();
+        } else {
+            liveSyncStreamContent();
+        }
+    }
+    const transparent = liveEl('streamTransparent');
+    if (transparent) transparent.checked = prefs.transparent;
+    const showTitle = liveEl('streamShowTitle');
+    if (showTitle) showTitle.checked = prefs.title;
+    const showStatus = liveEl('streamShowStatus');
+    if (showStatus) showStatus.checked = prefs.status;
+    const themeSelect = liveEl('streamTheme');
+    if (themeSelect && themeSelect.value !== prefs.theme) themeSelect.value = prefs.theme;
+    const scaleInput = liveEl('streamScaleInput');
+    if (scaleInput && document.activeElement !== scaleInput) scaleInput.value = String(prefs.scale);
 
     const stats = liveEl('liveStats');
     if (stats) {
@@ -174,6 +343,52 @@ function liveTouchUi() {
         liveState.uiTimer = null;
         liveRefreshUi();
     }, 400);
+}
+
+// The panel and the scatter settings are two views of one follow state: the
+// panel edits it, the chart's own controls keep working as before.
+function liveSyncScatterFollowControls() {
+    const followBox = liveEl('scatterFollowLiveCheckbox');
+    if (followBox) followBox.checked = liveState.followLatest;
+    const windowInput = liveEl('scatterWindowInput');
+    if (windowInput && document.activeElement !== windowInput) {
+        windowInput.value = String(liveState.followWindow);
+    }
+    if (typeof syncScatterWindowVisibility === 'function') syncScatterWindowVisibility();
+}
+
+function liveRedrawScatter() {
+    if (typeof clearScatterPinnedView === 'function') clearScatterPinnedView();
+    if (typeof renderScatterChart === 'function') renderScatterChart();
+}
+
+function liveSetFollowLatest(enabled) {
+    liveState.followLatest = Boolean(enabled);
+    liveSavePrefs();
+    liveRefreshUi();
+    liveSyncScatterFollowControls();
+    liveRedrawScatter();
+}
+
+function liveSetFollowWindow(value) {
+    liveState.followWindow = liveClampFollowWindow(value);
+    liveSavePrefs();
+    liveRefreshUi();
+    liveSyncScatterFollowControls();
+    liveRedrawScatter();
+    liveRefreshStreamUrl();
+}
+
+// stream.js owns the URL builder; the panel only asks it to re-render.
+function liveRefreshStreamUrl() {
+    if (typeof window.refreshStreamUrl === 'function') window.refreshStreamUrl();
+}
+
+function liveSetStreamPrefs(patch) {
+    liveState.stream = liveNormalizeStreamPrefs(Object.assign({}, liveState.stream, patch));
+    liveSavePrefs();
+    liveRefreshUi();
+    liveRefreshStreamUrl();
 }
 
 function liveSetStatus(status) {
@@ -508,6 +723,8 @@ function liveConnect(port) {
 
     liveState.port = next;
     liveSavePrefs();
+    // The OBS URL carries the port, so a reconnect has to update it.
+    liveRefreshStreamUrl();
     liveStopStream('idle');
     liveResetData();
 
@@ -559,6 +776,7 @@ function liveTogglePanel(open) {
 function liveInit() {
     liveLoadPrefs();
     liveRefreshUi();
+    liveSyncScatterFollowControls();
 
     const toggle = liveEl('liveToggle');
     if (toggle) {
@@ -598,12 +816,97 @@ function liveInit() {
         });
     }
 
+    const autoConnect = liveEl('liveAutoConnect');
+    if (autoConnect) {
+        autoConnect.addEventListener('change', event => {
+            liveState.autoConnect = event.target.checked;
+            liveSavePrefs();
+        });
+    }
+
+    const followLatest = liveEl('liveFollowLatest');
+    if (followLatest) {
+        followLatest.addEventListener('change', event => liveSetFollowLatest(event.target.checked));
+    }
+
+    const followWindow = liveEl('liveFollowWindowInput');
+    if (followWindow) {
+        followWindow.addEventListener('change', () => liveSetFollowWindow(followWindow.value));
+    }
+
+    // The scatter panel edits the same state; mirror it back into the live
+    // panel and the stream URL instead of keeping two copies in sync by hand.
+    const scatterFollow = liveEl('scatterFollowLiveCheckbox');
+    if (scatterFollow) {
+        scatterFollow.addEventListener('change', event => {
+            liveState.followLatest = event.target.checked;
+            liveSavePrefs();
+            liveRefreshUi();
+        });
+    }
+
+    const scatterWindow = liveEl('scatterWindowInput');
+    if (scatterWindow) {
+        scatterWindow.addEventListener('change', () => {
+            liveState.followWindow = liveClampFollowWindow(scatterWindow.value);
+            liveSavePrefs();
+            liveRefreshUi();
+            liveSyncScatterFollowControls();
+            liveRefreshStreamUrl();
+        });
+    }
+
+    const contentList = liveEl('streamContentList');
+    if (contentList) {
+        contentList.addEventListener('change', event => {
+            const input = event.target.closest('input[data-stream-key]');
+            if (!input) return;
+            const checked = Array.prototype.slice
+                .call(contentList.querySelectorAll('input[data-stream-key]'))
+                .filter(box => box.checked)
+                .map(box => box.dataset.streamKey);
+            liveSetStreamPrefs({ charts: checked.length > 0 ? checked.join(',') : 'none' });
+        });
+    }
+
+    const selectAll = liveEl('streamSelectAll');
+    if (selectAll) selectAll.addEventListener('click', () => liveSetStreamPrefs({ charts: 'all' }));
+    const selectNone = liveEl('streamSelectNone');
+    if (selectNone) selectNone.addEventListener('click', () => liveSetStreamPrefs({ charts: 'none' }));
+
+    [
+        ['streamTransparent', 'transparent'],
+        ['streamShowTitle', 'title'],
+        ['streamShowStatus', 'status']
+    ].forEach(pair => {
+        const box = liveEl(pair[0]);
+        if (!box) return;
+        box.addEventListener('change', event => {
+            liveSetStreamPrefs({ [pair[1]]: event.target.checked });
+        });
+    });
+
+    const streamTheme = liveEl('streamTheme');
+    if (streamTheme) {
+        streamTheme.addEventListener('change', () => liveSetStreamPrefs({ theme: streamTheme.value }));
+    }
+
+    const streamScale = liveEl('streamScaleInput');
+    if (streamScale) {
+        streamScale.addEventListener('change', () => {
+            const scale = liveClampStreamScale(streamScale.value);
+            streamScale.value = String(scale);
+            liveSetStreamPrefs({ scale: scale });
+        });
+    }
+
     const intervalInput = liveEl('liveIntervalInput');
     if (intervalInput) {
         intervalInput.addEventListener('change', () => {
             liveState.intervalMs = liveClampInterval(intervalInput.value);
             intervalInput.value = String(liveState.intervalMs);
             liveSavePrefs();
+            liveRefreshStreamUrl();
             // Apply the new pace to the render that is already pending.
             if (liveState.dirty && liveState.commitTimer) {
                 clearTimeout(liveState.commitTimer);
@@ -648,11 +951,16 @@ function liveInit() {
         return baseLoadFile.apply(this, arguments);
     };
 
+    // An explicit ?live= wins, then the stored auto-connect choice. A stream
+    // view or a ?source= import manages its own connection and must not be
+    // pre-empted here.
     const params = new URLSearchParams(window.location.search);
     const portParam = params.get('live');
     if (portParam !== null) {
         const port = Number(portParam);
         liveConnect(Number.isInteger(port) && port > 0 && port <= 65535 ? port : LIVE_DEFAULT_PORT);
+    } else if (liveState.autoConnect && params.get('stream') !== '1' && params.get('source') === null) {
+        liveConnect(liveState.port);
     }
 }
 
