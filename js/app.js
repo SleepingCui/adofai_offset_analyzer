@@ -3,12 +3,7 @@
 
 document.getElementById('resetZoom').addEventListener('click', () => {
     clearScatterPinnedView();
-    if (myChart) {
-        myChart.resetZoom();
-    }
-    if (missChart) {
-        missChart.resetZoom();
-    }
+    resetAllChartZoom();
 });
 
 function clearData() {
@@ -98,12 +93,12 @@ function clearData() {
     if (rollingUseHitCheckbox) rollingUseHitCheckbox.checked = false;
     const bpmUseHitCheckbox = document.getElementById('bpmUseHitCheckbox');
     if (bpmUseHitCheckbox) bpmUseHitCheckbox.checked = false;
-    const bpmRawCheckbox = document.getElementById('bpmRawCheckbox');
-    if (bpmRawCheckbox) bpmRawCheckbox.checked = false;
     const bpmSpeedCheckbox = document.getElementById('bpmSpeedCheckbox');
     if (bpmSpeedCheckbox) bpmSpeedCheckbox.checked = false;
-    const bpmPitchCheckbox = document.getElementById('bpmPitchCheckbox');
-    if (bpmPitchCheckbox) bpmPitchCheckbox.checked = false;
+    const bpmCbpmCheckbox = document.getElementById('bpmCbpmCheckbox');
+    if (bpmCbpmCheckbox) bpmCbpmCheckbox.checked = false;
+    const bpmKpsCheckbox = document.getElementById('bpmKpsCheckbox');
+    if (bpmKpsCheckbox) bpmKpsCheckbox.checked = false;
     const scatterBpmMarksCheckbox = document.getElementById('scatterBpmMarksCheckbox');
     if (scatterBpmMarksCheckbox) scatterBpmMarksCheckbox.checked = false;
     const rollingBpmMarksCheckbox = document.getElementById('rollingBpmMarksCheckbox');
@@ -135,8 +130,6 @@ function clearData() {
     if (rollingStatsEl) rollingStatsEl.innerHTML = '';
     const bpmStatsEl = document.getElementById('bpmStats');
     if (bpmStatsEl) bpmStatsEl.innerHTML = '';
-    const floorStatsEl = document.getElementById('floorStats');
-    if (floorStatsEl) floorStatsEl.innerHTML = '';
     const returnStatsEl = document.getElementById('returnStats');
     if (returnStatsEl) returnStatsEl.innerHTML = '';
     const returnAxisCropBadge = document.getElementById('returnAxisCropBadge');
@@ -156,7 +149,6 @@ function clearData() {
     if (comboChart) { comboChart.destroy(); comboChart = null; }
     if (rollingChart) { rollingChart.destroy(); rollingChart = null; }
     if (bpmChart) { bpmChart.destroy(); bpmChart = null; }
-    if (floorChart) { floorChart.destroy(); floorChart = null; }
     if (returnChart) { returnChart.destroy(); returnChart = null; }
 
     // Back to the empty state: no data, no chart frames.
@@ -463,7 +455,7 @@ document.getElementById('bpmUseHitCheckbox')?.addEventListener('change', () => {
     renderBpmChart();
 });
 
-['bpmRawCheckbox', 'bpmSpeedCheckbox', 'bpmPitchCheckbox'].forEach(id => {
+['bpmSpeedCheckbox', 'bpmCbpmCheckbox', 'bpmKpsCheckbox'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
         renderBpmChart();
     });

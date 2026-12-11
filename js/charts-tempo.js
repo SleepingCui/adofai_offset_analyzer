@@ -5,15 +5,15 @@ function isBpmHitAxis() {
     return document.getElementById('bpmUseHitCheckbox')?.checked === true;
 }
 
-// Effective BPM per hit -- the floor's BPM already scaled by speed and pitch,
-// which is the value the judgment bands and the ms/deg conversion work from.
-// Records from logs without the v8/v9 hit context borrow the header value, so
-// an older log draws one flat line instead of nothing.
+// BPM per hit. TBPM -- the floor's BPM already scaled by speed and pitch -- is
+// what the judgment bands and the ms/deg conversion work from; records from
+// logs without the v8/v9 hit context borrow the header value, so an older log
+// draws one flat line instead of nothing.
 //
-// Three companion series make the multiplier visible instead of baked in: the
-// raw BPM, and speed / pitch themselves (read on the right-hand axis). They all
-// share one x axis, so a tempo change can be traced to the factor that caused
-// it.
+// CBPM and KPS come straight from the log's tempo pair: CBPM is 60 over the
+// time the game will spend on the floor, so it is the real charting tempo, and
+// KPS is that over 60. Both sit on the right-hand axis with speed, which keeps
+// the BPM axis readable when the pair and the floor tempo differ by a factor.
 function getHeaderBpmFallbacks() {
     const bpm = Number(currentMetaData && currentMetaData.bpm);
     const speed = Number(currentMetaData && currentMetaData.speed);
@@ -28,7 +28,7 @@ function getHeaderBpmFallbacks() {
 function buildBpmSeries(useHitAxis) {
     const fallback = getHeaderBpmFallbacks();
     const fallbackEffective = headerEffectiveBpm();
-    const series = { effective: [], raw: [], speed: [], pitch: [] };
+    const series = { effective: [], speed: [], cbpm: [], kps: [] };
 
     globalOffsets.forEach((item, index) => {
         const x = getChartX(item, index, useHitAxis);
@@ -37,20 +37,17 @@ function buildBpmSeries(useHitAxis) {
         const effective = recordEffectiveBpm(item) || fallbackEffective;
         if (effective > 0) series.effective.push({ x, y: effective });
 
-        // Null when the log predates the context and the header has no BPM:
-        // an empty series is more honest than an invented tempo.
-        const raw = Number.isFinite(item[REC.BPM]) ? item[REC.BPM] : fallback.bpm;
-        if (raw > 0) series.raw.push({ x, y: raw });
-
         const speed = Number.isFinite(item[REC.SPEED]) && item[REC.SPEED] > 0
             ? item[REC.SPEED]
             : fallback.speed;
         series.speed.push({ x, y: speed });
 
-        const pitch = Number.isFinite(item[REC.PITCH]) && item[REC.PITCH] > 0
-            ? item[REC.PITCH]
-            : fallback.pitch;
-        series.pitch.push({ x, y: pitch });
+        // Logs that predate the tempo pair simply leave both series empty.
+        const cbpm = item[REC.CBPM];
+        if (Number.isFinite(cbpm) && cbpm > 0) series.cbpm.push({ x, y: cbpm });
+
+        const kps = recordKps(item);
+        if (kps !== null) series.kps.push({ x, y: kps });
     });
 
     return series;
@@ -260,12 +257,12 @@ function renderBpmChart() {
 
     renderBpmSegmentTable(segments, globalOffsets, unit);
 
-    const showRaw = document.getElementById('bpmRawCheckbox')?.checked === true;
     const showSpeed = document.getElementById('bpmSpeedCheckbox')?.checked === true;
-    const showPitch = document.getElementById('bpmPitchCheckbox')?.checked === true;
+    const showCbpm = document.getElementById('bpmCbpmCheckbox')?.checked === true;
+    const showKps = document.getElementById('bpmKpsCheckbox')?.checked === true;
 
     const datasets = [{
-        label: t('bpmEffective'),
+        label: t('bpmTbpm'),
         data: series.effective,
         borderColor: CHART_COLORS.bpmLine,
         borderWidth: 2,
@@ -277,10 +274,12 @@ function renderBpmChart() {
         fill: false
     }];
 
-    if (showRaw) {
+    // CBPM is a tempo in BPM, so it stays on the left axis and reads directly
+    // against TBPM: when they separate, the floor is only part of a beat.
+    if (showCbpm) {
         datasets.push({
-            label: t('bpmRaw'),
-            data: series.raw,
+            label: t('bpmCbpm'),
+            data: series.cbpm,
             borderColor: CHART_COLORS.seriesGreen,
             borderWidth: 1.5,
             pointRadius: 0,
@@ -290,14 +289,14 @@ function renderBpmChart() {
         });
     }
 
-    // The multipliers live on the right-hand axis: they are in the 0.5-4 range,
-    // and sharing the BPM axis would flatten both series to the baseline.
+    // Speed and KPS are multipliers-ish (0.5-4, single-digit), so they take the
+    // right-hand axis; sharing the BPM axis would flatten them to the baseline.
     if (showSpeed) {
         datasets.push({
             label: t('speed'),
             data: series.speed,
             yAxisID: 'y1',
-            borderColor: CHART_COLORS.meanLine,
+            borderColor: CHART_COLORS.seriesPurple,
             borderWidth: 1.5,
             borderDash: [5, 4],
             pointRadius: 0,
@@ -307,14 +306,14 @@ function renderBpmChart() {
         });
     }
 
-    if (showPitch) {
+    if (showKps) {
         datasets.push({
-            label: t('pitch'),
-            data: series.pitch,
-            yAxisID: 'y1',
-            borderColor: CHART_COLORS.seriesPurple,
+            label: t('bpmKps'),
+            data: series.kps,
+            yAxisID: 'y2',
+            borderColor: CHART_COLORS.meanLine,
             borderWidth: 1.5,
-            borderDash: [5, 4],
+            borderDash: [2, 3],
             pointRadius: 0,
             pointHoverRadius: 4,
             stepped: 'after',
@@ -336,12 +335,24 @@ function renderBpmChart() {
         }
     };
 
-    if (showSpeed || showPitch) {
+    if (showSpeed) {
         scales.y1 = {
             position: 'right',
             title: { display: true, text: t('bpmFactor'), color: CHART_COLORS.axisTitle },
             grid: { drawOnChartArea: false },
             ticks: { color: CHART_COLORS.axisTick, callback: value => `${value}×` }
+        };
+    }
+
+    // Both right-hand axes stay clear of the plot area so the BPM grid is the
+    // only one drawn; KPS sits outside speed, which keeps the ticks apart.
+    if (showKps) {
+        scales.y2 = {
+            position: 'right',
+            title: { display: true, text: t('bpmKps'), color: CHART_COLORS.axisTitle },
+            grid: { drawOnChartArea: false },
+            ticks: { color: CHART_COLORS.axisTick },
+            offset: showSpeed
         };
     }
 
@@ -358,6 +369,7 @@ function renderBpmChart() {
             interaction: { mode: 'index', intersect: false },
             scales,
             plugins: {
+                zoom: buildChartZoom('x'),
                 legend: {
                     position: 'top',
                     labels: { color: CHART_COLORS.legend, boxWidth: 12, font: { size: 14 }, padding: 15 }
@@ -403,124 +415,6 @@ function buildFloorGroups(records) {
     });
 
     return groups;
-}
-
-function renderFloorChart() {
-    if (globalOffsets.length === 0) return;
-
-    const unit = getUnit();
-    const groups = buildFloorGroups(globalOffsets);
-    const chords = [];
-
-    groups.forEach(group => {
-        const values = group.records.map(item => item[0]).filter(value => !isNaN(value));
-        if (values.length < 2) return;
-
-        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-        const spread = Math.max(...values) - Math.min(...values);
-        chords.push({ floorId: group.floorId, size: values.length, mean, spread });
-    });
-
-    // Sorted copy for the median; chords themselves stay floor-ordered so the
-    // chart's x axis reads like the level.
-    const sortedSpreads = chords.map(chord => chord.spread).sort((a, b) => a - b);
-    const medianSpread = sortedSpreads.length > 0
-        ? (sortedSpreads.length % 2 === 0
-            ? (sortedSpreads[sortedSpreads.length / 2 - 1] + sortedSpreads[sortedSpreads.length / 2]) / 2
-            : sortedSpreads[Math.floor(sortedSpreads.length / 2)])
-        : null;
-    const worst = chords.reduce(
-        (max, chord) => max === null || chord.spread > max.spread ? chord : max, null);
-    const hasContext = groups.length > 0;
-
-    const statsEl = document.getElementById('floorStats');
-    if (statsEl) {
-        const format = value => Number.isFinite(value) ? value.toFixed(2) + unit : '-';
-        statsEl.innerHTML = `
-            <div class="stat-tile">
-                <div class="label">${t('floorGroups')}</div>
-                <div class="value">${hasContext ? groups.length : '-'}</div>
-            </div>
-            <div class="stat-tile">
-                <div class="label">${t('floorChords')}</div>
-                <div class="value">${chords.length}</div>
-            </div>
-            <div class="stat-tile">
-                <div class="label">${t('floorMedianSpread')}</div>
-                <div class="value">${format(medianSpread)}</div>
-            </div>
-            <div class="stat-tile">
-                <div class="label">${t('floorMaxSpread')}</div>
-                <div class="value">${format(worst === null ? null : worst.spread)}</div>
-            </div>
-        `;
-    }
-
-    const noteEl = document.getElementById('floorNote');
-    if (noteEl) {
-        if (!hasContext) {
-            noteEl.innerText = t('floorNoContext');
-            noteEl.style.display = 'block';
-        } else if (chords.length === 0) {
-            noteEl.innerText = t('floorNone');
-            noteEl.style.display = 'block';
-        } else {
-            noteEl.style.display = 'none';
-        }
-    }
-
-    if (floorChart) floorChart.destroy();
-
-    const ctx = document.getElementById('floorChart').getContext('2d');
-    floorChart = new Chart(ctx, {
-        type: 'scatter',
-        data: {
-            datasets: [{
-                label: t('floorSpread'),
-                data: chords.map(chord => ({ x: chord.floorId, y: chord.spread, chord })),
-                backgroundColor: CHART_COLORS.seriesPurpleFill,
-                borderColor: CHART_COLORS.seriesPurple,
-                pointRadius: 3,
-                pointHoverRadius: 6
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            interaction: { mode: 'nearest', intersect: true },
-            scales: {
-                x: {
-                    type: 'linear',
-                    title: { display: true, text: t('floorLabel'), color: CHART_COLORS.axisTitle },
-                    grid: { color: CHART_COLORS.grid },
-                    ticks: { color: CHART_COLORS.axisTick, maxTicksLimit: 12 }
-                },
-                y: {
-                    title: { display: true, text: t('floorSpread') + ` (${unit.trim()})`, color: CHART_COLORS.axisTitle },
-                    grid: { color: CHART_COLORS.grid },
-                    ticks: { color: CHART_COLORS.axisTick }
-                }
-            },
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: context => {
-                            const chord = context.raw.chord;
-                            const signedMean = chord.mean >= 0 ? '+' : '';
-                            return [
-                                `${t('floorLabel')} ${chord.floorId}`,
-                                `${t('floorGroupSize')}: ${chord.size}`,
-                                `${t('floorSpread')}: ${chord.spread.toFixed(2)}${unit}`,
-                                `${t('floorMean')}: ${signedMean}${chord.mean.toFixed(2)}${unit}`
-                            ];
-                        }
-                    }
-                }
-            }
-        }
-    });
 }
 
 function renderReturnChart() {
@@ -620,6 +514,7 @@ function renderReturnChart() {
                 }
             },
             plugins: {
+                zoom: buildChartZoom('xy'),
                 // One series: the section title names it, so no legend box.
                 legend: { display: false },
                 tooltip: {

@@ -2339,7 +2339,7 @@ function buildAiReportCsv(report, records) {
     const offsetColumn = 'offset_' + report.unit.value;
     lines.push([
         'hit', 'index', 'judge', 'judge_name', offsetColumn, 'offset_raw',
-        'time', 'angle', 'bpm', 'speed', 'pitch', 'floor', 'margin_scale'
+        'time', 'angle', 'bpm', 'tbpm', 'cbpm', 'kps', 'speed', 'pitch', 'floor', 'margin_scale'
     ].join(','));
 
     let written = 0;
@@ -2355,7 +2355,10 @@ function buildAiReportCsv(report, records) {
             aiCell(item[REC.RAW], 3),
             aiCell(item[REC.TIME], 3),
             aiCell(item[REC.ANGLE], 3),
-            aiCell(item[REC.BPM], 3),
+            aiCell(recordEffectiveBpm(item), 3),
+            aiCell(item[REC.TBPM], 3),
+            aiCell(item[REC.CBPM], 3),
+            aiCell(recordKps(item), 3),
             aiCell(item[REC.SPEED], 3),
             aiCell(item[REC.PITCH], 3),
             Number.isFinite(item[REC.FLOOR]) ? item[REC.FLOOR] : '',

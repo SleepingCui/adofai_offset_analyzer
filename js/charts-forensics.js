@@ -502,6 +502,7 @@ function renderStabilityChart() {
                 }
             },
             plugins: {
+                zoom: buildChartZoom('x'),
                 legend: { display: false },
                 annotation: {
                     annotations: {

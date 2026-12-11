@@ -89,12 +89,15 @@
                 <button class="btn live-connect" id="liveConnect" type="button" data-i18n="liveConnect">连接</button>
                 <button class="btn btn-reset" id="liveDisconnect" type="button" data-i18n="liveDisconnect" hidden>断开</button>
             </div>
-            <div class="live-row live-row-tight">
+            <div class="live-row live-row-tight live-toggles">
                 <label class="live-check">
                     <input type="checkbox" id="liveAutoReconnect" checked>
                     <span data-i18n="liveAutoReconnect">断线自动重连</span>
                 </label>
-                <button class="live-link" id="livePause" type="button" hidden>暂停绘制</button>
+                <label class="live-check">
+                    <input type="checkbox" id="liveAutoConnect">
+                    <span data-i18n="liveAutoConnect">打开页面自动连接</span>
+                </label>
             </div>
             <div class="live-row">
                 <label class="live-field" for="liveIntervalInput">
@@ -102,26 +105,61 @@
                     <input type="number" id="liveIntervalInput" min="10" max="2000" step="10" value="100" inputmode="numeric">
                     <span class="live-unit">ms</span>
                 </label>
+                <button class="live-link live-pause" id="livePause" type="button" hidden>暂停绘制</button>
             </div>
             <div class="live-stats" id="liveStats" hidden></div>
+            <div class="live-section">
+                <div class="live-section-title" data-i18n="liveViewSection">实时显示</div>
+                <div class="live-row live-row-tight">
+                    <label class="live-check">
+                        <input type="checkbox" id="liveFollowLatest" checked>
+                        <span data-i18n="liveFollowLatest">散点图跟随最新</span>
+                    </label>
+                    <label class="live-field" for="liveFollowWindowInput">
+                        <span data-i18n="liveFollowWindow">窗口</span>
+                        <input type="number" id="liveFollowWindowInput" min="2" max="120" step="1" value="10" inputmode="numeric">
+                        <span class="live-unit">s</span>
+                    </label>
+                </div>
+            </div>
             <details class="live-stream" id="liveStreamDetails">
                 <summary data-i18n="streamSectionTitle">直播视图（OBS）</summary>
                 <div class="live-stream-body">
-                    <div class="live-row">
-                        <label class="live-field" for="streamPreset">
-                            <span data-i18n="streamPresetLabel">内容</span>
-                            <select id="streamPreset">
-                                <option value="overview" data-i18n="streamPresetOverview" selected>概览（统计 + 判定）</option>
-                                <option value="scatter" data-i18n="streamPresetScatter">偏移散点图</option>
-                                <option value="stats,judge,scatter" data-i18n="streamPresetFull">统计 + 散点</option>
-                                <option value="all" data-i18n="streamPresetAll">全部图表</option>
-                            </select>
-                        </label>
-                    </div>
                     <div class="live-row live-row-tight">
+                        <span class="live-section-title" data-i18n="streamPresetLabel">内容</span>
+                        <span class="live-content-actions">
+                            <button class="live-link" id="streamSelectAll" type="button" data-i18n="streamSelectAll">全选</button>
+                            <button class="live-link" id="streamSelectNone" type="button" data-i18n="streamSelectNone">清空</button>
+                        </span>
+                    </div>
+                    <div class="stream-content-list" id="streamContentList" data-i18n-title="streamPresetLabel"></div>
+                    <div class="live-row live-row-tight live-toggles">
                         <label class="live-check">
                             <input type="checkbox" id="streamTransparent" checked>
                             <span data-i18n="streamTransparent">透明背景</span>
+                        </label>
+                        <label class="live-check">
+                            <input type="checkbox" id="streamShowTitle">
+                            <span data-i18n="streamShowTitle">显示标题</span>
+                        </label>
+                        <label class="live-check">
+                            <input type="checkbox" id="streamShowStatus" checked>
+                            <span data-i18n="streamShowStatus">显示状态</span>
+                        </label>
+                    </div>
+                    <div class="live-row">
+                        <label class="live-field" for="streamTheme">
+                            <span data-i18n="streamThemeLabel">主题</span>
+                            <select id="streamTheme">
+                                <option value="auto" data-i18n="streamThemeAuto" selected>跟随 OBS</option>
+                                <option value="dark" data-i18n="streamThemeDark">深色</option>
+                                <option value="light" data-i18n="streamThemeLight">浅色</option>
+                            </select>
+                        </label>
+                        <label class="live-field live-field-scale" for="streamScaleInput">
+                            <span data-i18n="streamScale">缩放</span>
+                            <input type="number" id="streamScaleInput" min="50" max="200" step="5" value="100" inputmode="numeric">
+                            <span class="live-unit">%</span>
                         </label>
                     </div>
                     <div class="live-row">
@@ -132,7 +170,7 @@
                         <a class="live-link" id="streamOpen" target="_blank" rel="noopener" data-i18n="streamOpen">打开预览</a>
                     </div>
                     <p class="live-hint" data-i18n="streamHint">在 OBS 里添加「浏览器」源，把上面的地址粘贴进去；透明背景可以直接叠在游戏画面上，不遮挡任何东西。</p>
-                    <p class="live-hint live-params" data-i18n="streamParamsHint">参数：charts（概览/散点/全部）、bg=transparent、title=1、status=1、interval=刷新间隔、window=跟随秒数、theme、lang、live=端口</p>
+                    <p class="live-hint live-params" data-i18n="streamParamsHint">参数：charts（逗号分隔，stats、judge 或任意图表名，all=全部，none=不显示）、bg=transparent、title=1、status=1、theme=dark|light、scale=缩放(%)、interval=刷新间隔(ms)、window=跟随秒数、lang、live=端口</p>
                 </div>
             </details>
             <p class="live-hint" id="liveHint" data-i18n="liveHint">先在游戏内的 TimingShow 设置中开启“启用实时击打传输”，再点连接。</p>
@@ -475,16 +513,16 @@
                         <span data-i18n="useHitAxis">使用 Hit 作为横轴</span>
                     </label>
                     <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                        <input type="checkbox" id="bpmRawCheckbox" style="cursor: pointer; accent-color: var(--accent-color);">
-                        <span data-i18n="bpmRaw">原始 BPM</span>
-                    </label>
-                    <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
                         <input type="checkbox" id="bpmSpeedCheckbox" style="cursor: pointer; accent-color: var(--accent-color);">
                         <span data-i18n="speed">速度</span>
                     </label>
                     <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                        <input type="checkbox" id="bpmPitchCheckbox" style="cursor: pointer; accent-color: var(--accent-color);">
-                        <span data-i18n="pitch">音高</span>
+                        <input type="checkbox" id="bpmCbpmCheckbox" style="cursor: pointer; accent-color: var(--accent-color);">
+                        <span data-i18n="bpmCbpm">CBPM</span>
+                    </label>
+                    <label style="cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <input type="checkbox" id="bpmKpsCheckbox" style="cursor: pointer; accent-color: var(--accent-color);">
+                        <span data-i18n="bpmKps">KPS</span>
                     </label>
                 </div>
                 <div class="chart-canvas-box">
@@ -492,17 +530,6 @@
                 </div>
             </div>
             <div class="bpm-segments" id="bpmSegments"></div>
-        </div>
-
-        <div class="chart-section" id="sectionFloor" hidden>
-            <h3 data-i18n="floorTitle">地板 / 多押分析</h3>
-            <div class="stat-tiles" id="floorStats"></div>
-            <div class="chart-wrapper">
-                <div class="axis-crop-badge" id="floorNote"></div>
-                <div class="chart-canvas-box">
-                    <canvas id="floorChart"></canvas>
-                </div>
-            </div>
         </div>
 
         <div class="chart-section" id="sectionReturn" hidden>

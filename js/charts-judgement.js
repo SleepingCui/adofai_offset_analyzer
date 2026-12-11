@@ -195,6 +195,7 @@ function renderXaccChart() {
             animation: false,
             maintainAspectRatio: false,
             plugins: {
+                zoom: buildChartZoom('x'),
                 legend: {
                     position: 'top',
                     labels: { color: CHART_COLORS.legend, boxWidth: 12, font: { size: 14 }, padding: 15 }

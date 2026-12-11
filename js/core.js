@@ -226,7 +226,7 @@ function updateMetaInfo() {
         // is not an error -- it is what every older log looks like -- so it is
         // reported as "none" rather than hidden.
         const contextCount = globalOffsets.reduce(
-            (count, item) => count + (item[REC.BPM] !== null ? 1 : 0), 0);
+            (count, item) => count + (recordEffectiveBpm(item) !== null ? 1 : 0), 0);
         const contextText = contextCount > 0
             ? `${contextCount.toLocaleString()} / ${globalOffsets.length.toLocaleString()}`
             : t('contextNone');
@@ -471,7 +471,6 @@ let comboChart = null;
 let missChart = null;
 let rollingChart = null;
 let bpmChart = null;
-let floorChart = null;
 let returnChart = null;
 let deltaChart = null;
 let acfChart = null;
@@ -533,7 +532,6 @@ const CHART_SECTIONS = [
     },
     { key: 'rolling', sectionId: 'sectionRolling', titleKey: 'rollingTitle', defaultVisible: false, render: () => renderRollingChart() },
     { key: 'bpm', sectionId: 'sectionBpm', titleKey: 'bpmTitle', defaultVisible: false, render: () => renderBpmChart() },
-    { key: 'floor', sectionId: 'sectionFloor', titleKey: 'floorTitle', defaultVisible: false, render: () => renderFloorChart() },
     { key: 'returnMap', sectionId: 'sectionReturn', titleKey: 'returnTitle', defaultVisible: false, axisCrop: true, render: () => renderReturnChart() },
     {
         key: 'acf', sectionId: 'sectionAcf', titleKey: 'acfTitle', defaultVisible: false,
@@ -835,6 +833,28 @@ function setChartShowOutOfRange(key, showOutOfRange) {
 
     if (entry.visible && globalOffsets.length > 0) entry.render();
     saveChartState();
+}
+
+// Wheel/pinch/drag zoom shared by the charts whose axes can be cropped back to
+// the data extent anyway. mode is 'x', 'y' or 'xy'; the drag threshold keeps a
+// click on a data point from turning into a pan.
+function buildChartZoom(mode) {
+    return {
+        pan: { enabled: true, mode, threshold: 5 },
+        zoom: {
+            wheel: { enabled: true, speed: 0.08 },
+            pinch: { enabled: true },
+            mode
+        }
+    };
+}
+
+// Charts are rebuilt on every render, so their zoom state cannot be reset by
+// name -- whatever Chart.instances holds right now is the set on screen.
+function resetAllChartZoom() {
+    Object.values(Chart.instances).forEach(chart => {
+        if (chart && typeof chart.resetZoom === 'function') chart.resetZoom();
+    });
 }
 
 // One place decides what is on screen. A chart section shows only when the user

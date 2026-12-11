@@ -93,7 +93,7 @@ function buildMissPoints(records, useTimeline) {
             ms: Number.isFinite(item[REC.MS]) ? item[REC.MS] : null,
             angle: Number.isFinite(item[REC.ANGLE]) ? item[REC.ANGLE] : null,
             floor: Number.isFinite(item[REC.FLOOR]) ? item[REC.FLOOR] : -1,
-            bpm: Number.isFinite(item[REC.BPM]) && item[REC.BPM] > 0 ? item[REC.BPM] : null,
+            bpm: recordEffectiveBpm(item),
             speed: Number.isFinite(item[REC.SPEED]) && item[REC.SPEED] > 0 ? item[REC.SPEED] : null,
             pitch: Number.isFinite(item[REC.PITCH]) && item[REC.PITCH] > 0 ? item[REC.PITCH] : null
         });
@@ -289,11 +289,8 @@ function updateScatterTooltip(context, useTimeline, unit) {
         if (Number.isFinite(hit[REC.MARGIN]) && Math.abs(hit[REC.MARGIN] - 1) > 1e-4) {
             parts.push(t('marginScale') + ' ' + formatMarginScale(hit[REC.MARGIN]));
         }
-        if (hit[REC.BPM] !== null && hit[REC.SPEED] !== null && hit[REC.PITCH] !== null) {
-            const trim = value => Number(value.toFixed(2)).toString();
-            const effectiveBpm = hit[REC.BPM] * hit[REC.SPEED] * hit[REC.PITCH];
-            parts.push('BPM ' + trim(effectiveBpm) + ' (' + trim(hit[REC.BPM]) + '×' + trim(hit[REC.SPEED]) + '×' + trim(hit[REC.PITCH]) + ')');
-        }
+        const tempo = recordTempoLabel(hit);
+        if (tempo !== null) parts.push(tempo);
         if (parts.length > 0) lines.push(parts.join(' · '));
     }
 

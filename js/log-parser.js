@@ -144,12 +144,15 @@ function parseV2(view, offset) {
 // leads each record; without it (v5..v7) every record is player 0's.
 // `hasHitContext` is the v9 tail -- four float32 fields plus a floor-id varint
 // -- and `hasMarginScale` the v11 one, a float32 after it; both have to be
-// consumed in step or the next record starts at the wrong byte.
+// consumed in step or the next record starts at the wrong byte. v12 replaces
+// the per-hit BPM with a trailing TBPM/CBPM pair (`hasTempoPair`), so its hit
+// context is angle, speed, pitch, floor id, margin scale, TBPM, CBPM.
 function parseBinaryRecords(view, offset, options) {
     const compactXor = options.compactXor;
     const hasPlayerId = options.hasPlayerId;
     const hasHitContext = options.hasHitContext;
     const hasMarginScale = options.hasMarginScale;
+    const hasTempoPair = options.hasTempoPair;
     const dv = new DataView(view.buffer, view.byteOffset);
     const streams = [];
     let prevTimeBits = 0n;
@@ -230,29 +233,67 @@ function parseBinaryRecords(view, offset, options) {
 
             // v9 appends the hit context: angle, the floor's BPM/speed/pitch at
             // the moment of the hit, and the floor id. v11 appends the floor's
-            // margin scale after it. The tuple keeps the JSON column order so
-            // both loaders hand processOffsetRecords() the same shape. Missing
-            // context is written as float NaN / -1.
+            // margin scale after it; v12 drops the per-hit BPM (it lives in the
+            // header) and appends TBPM and CBPM instead. The tuple keeps the
+            // JSON column order so both loaders hand processOffsetRecords() the
+            // same shape. Missing context is written as float NaN / -1.
             const angleDeg = hasHitContext ? readFloat32() : NaN;
-            const hitBpm = hasHitContext ? readFloat32() : NaN;
-            const hitSpeed = hasHitContext ? readFloat32() : NaN;
-            const hitPitch = hasHitContext ? readFloat32() : NaN;
-            const floorId = hasHitContext ? readZigZagVarInt() : -1;
-            const marginScale = hasMarginScale ? readFloat32() : NaN;
+            let hitBpm = NaN;
+            let hitSpeed = NaN;
+            let hitPitch = NaN;
+            let floorId = -1;
+            let marginScale = NaN;
+            let tbpm = NaN;
+            let cbpm = NaN;
 
-            streamFor(playerId).push([
-                Math.round(timeMs * 1000) / 1000,
-                Math.round(value * 10000) / 10000,
-                rawMarginCode,
-                judgeCode,
-                isXP,
-                angleDeg,
-                hitBpm,
-                hitSpeed,
-                hitPitch,
-                floorId,
-                marginScale
-            ]);
+            if (hasHitContext) {
+                if (hasTempoPair) {
+                    hitSpeed = readFloat32();
+                    hitPitch = readFloat32();
+                    floorId = readZigZagVarInt();
+                    marginScale = readFloat32();
+                    tbpm = readFloat32();
+                    cbpm = readFloat32();
+                } else {
+                    hitBpm = readFloat32();
+                    hitSpeed = readFloat32();
+                    hitPitch = readFloat32();
+                    floorId = readZigZagVarInt();
+                    marginScale = hasMarginScale ? readFloat32() : NaN;
+                }
+            }
+
+            // Fixed columns per player, in the JSON order. A v12 source writes
+            // the twelve-column form the current writer uses -- no per-hit BPM --
+            // and an older one keeps eleven columns with that BPM in place.
+            streamFor(playerId).push(hasTempoPair
+                ? [
+                    Math.round(timeMs * 1000) / 1000,
+                    Math.round(value * 10000) / 10000,
+                    rawMarginCode,
+                    judgeCode,
+                    isXP,
+                    angleDeg,
+                    hitSpeed,
+                    hitPitch,
+                    floorId,
+                    marginScale,
+                    tbpm,
+                    cbpm
+                ]
+                : [
+                    Math.round(timeMs * 1000) / 1000,
+                    Math.round(value * 10000) / 10000,
+                    rawMarginCode,
+                    judgeCode,
+                    isXP,
+                    angleDeg,
+                    hitBpm,
+                    hitSpeed,
+                    hitPitch,
+                    floorId,
+                    marginScale
+                ]);
         }
     } catch (err) {
         if (err !== TRUNCATED) throw err;
@@ -325,7 +366,8 @@ function parseTlogData(decompressed) {
             compactXor: version >= 7,
             hasPlayerId: version >= 8,
             hasHitContext: version >= 9,
-            hasMarginScale: version >= 11
+            hasMarginScale: version >= 11,
+            hasTempoPair: version >= 12
         });
         truncated = records.truncated;
 

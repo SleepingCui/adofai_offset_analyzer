@@ -191,15 +191,6 @@ function headerEffectiveBpm() {
     return rawBpm > 0 ? rawBpm * pitch * speed : bandThresholdBpm();
 }
 
-// The BPM at the moment of one hit, or null when the log has no context for it.
-// Speed and pitch already scale the BPM, exactly as the ms/deg conversion does.
-function recordEffectiveBpm(record) {
-    const bpm = record[REC.BPM];
-    const speed = record[REC.SPEED];
-    const pitch = record[REC.PITCH];
-    return hasUsableHitParams(bpm, speed, pitch) ? bpm * speed * pitch : null;
-}
-
 function judgeWindowsForBpm(bpm, marginScale) {
     return {
         perfect: calcJudgeWindowMs(bpm, 30, 20, marginScale),

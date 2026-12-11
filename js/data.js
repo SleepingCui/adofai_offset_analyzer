@@ -64,16 +64,30 @@ function processOffsetRecords(offsets, timeFirst, options = {}) {
         // isXPerfect, so every column below is optional.
         const contextIndex = xpIndex + 1;
         const contextAngle = optionalTupleNumber(item, contextIndex);
-        const hitBpm = optionalTupleNumber(item, contextIndex + 1);
-        const hitSpeed = optionalTupleNumber(item, contextIndex + 2);
-        const hitPitch = optionalTupleNumber(item, contextIndex + 3);
-        const floorId = optionalTupleNumber(item, contextIndex + 4);
-        // JSON v11 / binary v11 append the floor's judgment-window multiplier;
+        // JSON v11 / binary v12 stop writing the per-hit BPM -- it moved to the
+        // session header -- and put TBPM and CBPM after the margin scale. The
+        // tail length tells the layouts apart: twelve columns is the shortened
+        // form, eleven the older one that still carries the per-hit BPM, and
+        // thirteen the intermediate form with an empty BPM column kept in place
+        // (the pair then sits one column further right).
+        const hasTempoPair = item.length >= contextIndex + 7;
+        const hasBpmPlaceholder = item.length >= contextIndex + 8;
+        const tailShift = hasTempoPair && !hasBpmPlaceholder ? 1 : 2;
+        const tempoStart = contextIndex + tailShift + 4;
+        const hitBpm = hasTempoPair ? null : optionalTupleNumber(item, contextIndex + 1);
+        const hitSpeed = optionalTupleNumber(item, contextIndex + tailShift);
+        const hitPitch = optionalTupleNumber(item, contextIndex + tailShift + 1);
+        const floorId = optionalTupleNumber(item, contextIndex + tailShift + 2);
+        // JSON v10 / binary v11 append the floor's judgment-window multiplier;
         // older hits stop at the floor id, so this is optional like the rest.
-        const marginScale = optionalTupleNumber(item, contextIndex + 5);
+        const marginScale = optionalTupleNumber(item, contextIndex + tailShift + 3);
+        const tbpm = hasTempoPair ? optionalTupleNumber(item, tempoStart) : null;
+        const cbpm = hasTempoPair ? optionalTupleNumber(item, tempoStart + 1) : null;
 
         const paramsValid = hasUsableHitParams(hitBpm, hitSpeed, hitPitch);
-        const effectiveBpm = paramsValid ? hitBpm * hitSpeed * hitPitch : null;
+        const effectiveBpm = tbpm !== null && tbpm > 0
+            ? tbpm
+            : (paramsValid ? hitBpm * hitSpeed * hitPitch : null);
 
         // The native angle: for angle logs the stored value already is one (and
         // is the more precise copy); for timing logs it comes from the context.
@@ -105,7 +119,9 @@ function processOffsetRecords(offsets, timeFirst, options = {}) {
             floorId === null ? -1 : floorId,
             offsetMs,
             native,
-            marginScale
+            marginScale,
+            tbpm,
+            cbpm
         ];
     });
 }
@@ -113,14 +129,48 @@ function processOffsetRecords(offsets, timeFirst, options = {}) {
 // Named columns of a record, so analysis code reads as data instead of as array
 // arithmetic. A record is built in processOffsetRecords() above and every
 // column is always present, so REC.INDEX and REC.TIME are safe to compare
-// against without a length check. ANGLE..MARGIN are the v8/v9/v11 hit context
-// and are null (floor -1) when the log predates it; MS and NATIVE are derived,
-// and MS is null when the angle cannot be converted (no per-hit BPM).
+// against without a length check. ANGLE..CBPM are the v8/v9/v11 hit context
+// and are null (floor -1) when the log predates it; BPM is null for logs that
+// moved it into the header, where TBPM and CBPM replace it. MS and NATIVE are
+// derived, and MS is null when the angle cannot be converted (no per-hit BPM).
 const REC = {
     VALUE: 0, JUDGE: 1, RAW: 2, XP: 3, INDEX: 4, TIME: 5,
     ANGLE: 6, BPM: 7, SPEED: 8, PITCH: 9, FLOOR: 10,
-    MS: 11, NATIVE: 12, MARGIN: 13
+    MS: 11, NATIVE: 12, MARGIN: 13, TBPM: 14, CBPM: 15
 };
+
+// The charted BPM of a hit: the logged TBPM, or -- for logs that predate the
+// column -- the per-hit factors multiplied out.
+function recordEffectiveBpm(item) {
+    const tbpm = item[REC.TBPM];
+    if (Number.isFinite(tbpm) && tbpm > 0) return tbpm;
+    return hasUsableHitParams(item[REC.BPM], item[REC.SPEED], item[REC.PITCH])
+        ? item[REC.BPM] * item[REC.SPEED] * item[REC.PITCH]
+        : null;
+}
+
+// Keys per second on the logged charted BPM. Only logs with the tempo pair
+// carry it; the value is one grid step per beat, so this is hits/s, not keys/s.
+function recordKps(item) {
+    const cbpm = item[REC.CBPM];
+    return Number.isFinite(cbpm) && cbpm > 0 ? cbpm / 60 : null;
+}
+
+// One-line tempo description for tooltips: the new logs name both values, the
+// old ones can only show the factors that make up their single BPM.
+function recordTempoLabel(item) {
+    const tbpm = item[REC.TBPM];
+    if (Number.isFinite(tbpm) && tbpm > 0) {
+        const cbpm = item[REC.CBPM];
+        const cbpmText = Number.isFinite(cbpm) && cbpm > 0 ? cbpm.toFixed(2) : '--';
+        return `TBPM ${tbpm.toFixed(2)} · CBPM ${cbpmText}`;
+    }
+    const bpm = item[REC.BPM];
+    if (!Number.isFinite(bpm) || bpm <= 0) return null;
+    const speed = item[REC.SPEED] ?? 1;
+    const pitch = item[REC.PITCH] ?? 1;
+    return `BPM ${bpm.toFixed(2)} (${bpm.toFixed(2)}×${speed}×${pitch})`;
+}
 
 // The multiplier the game applied to this floor's judgment windows. A log that
 // predates the column, and a hit the writer stored without a usable value, both
