@@ -719,7 +719,9 @@
     </div>
 
     <div class="tip">
-        <span data-i18n="legendTip">提示:直接点击图例可切换显示判定类型</span><br>
+        <button class="tip-help" id="helpToggle" type="button" aria-haspopup="dialog" aria-controls="helpModal">
+            <span data-i18n="helpLink">帮助</span>
+        </button> |
         <a href="https://github.com/SleepingCui/TimingShow" target="_blank">TimingShow</a> | <a href="https://github.com/SleepingCui/adofai_offset_analyzer" target="_blank">Website source</a> | <a href="convert.html" target="_blank">Binary Converter</a>
     </div>
 </div>
@@ -1002,6 +1004,157 @@
     </div>
 </div>
 
+<div class="help-backdrop" id="helpBackdrop" hidden></div>
+<div class="help-modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1" hidden>
+    <div class="help-head">
+        <div class="help-heading">
+            <p class="help-kicker">TimingShow → Analyzer</p>
+            <h2 class="help-title" id="helpTitle" data-i18n="helpTitle">使用说明</h2>
+            <p class="help-subtitle" data-i18n="helpSubtitle">从记录日志到读懂图表，一页看完。</p>
+        </div>
+        <button class="icon-btn" id="helpClose" type="button" data-i18n-title="helpClose" title="关闭使用说明" aria-label="关闭使用说明">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"></path></svg>
+        </button>
+    </div>
+    <div class="help-body" id="helpBody">
+        <section class="help-section">
+            <h3 class="help-section-title" data-i18n="helpCaptureTitle">记录并导入日志</h3>
+            <ol class="help-steps">
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">1</span>
+                        <h4 class="help-step-title" data-i18n="helpCaptureStep1Title">在游戏里打开日志记录</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpCaptureStep1Text">游戏中按 F9（默认）打开 TimingShow 设置，切到「Logging」页：勾选「Enable Timing Logging」，按需开启「Use JSON Log Format」，并确认「Save Path」可写。两种格式都能读，JSON 方便直接用文本编辑器查看。打完一局，日志会出现在同页的列表里。</p>
+                    <figure class="help-figure">
+                        <img src="imgs/help-logging.png" alt="" width="824" height="273" loading="lazy" decoding="async">
+                        <figcaption>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">1</span><span data-i18n="helpCaptureFig1">开启记录</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">2</span><span data-i18n="helpCaptureFig2">按需使用 JSON</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">3</span><span data-i18n="helpCaptureFig3">检查保存路径</span></span>
+                        </figcaption>
+                    </figure>
+                </li>
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">2</span>
+                        <h4 class="help-step-title" data-i18n="helpCaptureStep2Title">用 Web 分析打开这一局</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpCaptureStep2Text">在列表里找到刚生成的日志，点该行的「Web Analysis」，浏览器会打开本页并自动载入这份日志。若列表里没有「Web Analysis」，展开下面的排查说明。</p>
+                    <figure class="help-figure">
+                        <img src="imgs/help-log-list.png" alt="" width="960" height="245" loading="lazy" decoding="async">
+                        <figcaption>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">1</span><span data-i18n="helpListFig1">点这一行的 Web Analysis</span></span>
+                        </figcaption>
+                    </figure>
+                    <details class="help-details">
+                        <summary data-i18n="helpTroubleTitle">列表里没有「Web Analysis」？</summary>
+                        <div class="help-details-body">
+                            <p class="help-step-text" data-i18n="helpTroubleText">到 TimingShow 设置的「Advanced」页，勾选「Enable Analyzer Local Service」；「Port (0=random)」保持 0 即可。改完再点一次这一行的 Web Analysis。</p>
+                            <figure class="help-figure">
+                                <img src="imgs/help-analyzer-service.png" alt="" width="593" height="218" loading="lazy" decoding="async">
+                                <figcaption>
+                                    <span class="help-figure-key"><span class="help-pin" aria-hidden="true">1</span><span data-i18n="helpTroubleFig1">启用本地服务</span></span>
+                                    <span class="help-figure-key"><span class="help-pin" aria-hidden="true">2</span><span data-i18n="helpTroubleFig2">端口保持 0（随机）</span></span>
+                                </figcaption>
+                            </figure>
+                        </div>
+                    </details>
+                </li>
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">3</span>
+                        <h4 class="help-step-title" data-i18n="helpCaptureStep3Title">或者手动导入</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpCaptureStep3Text">直接把日志文件拖进页面，或点页首的「导入文件」选择文件。支持 .json、.tlog、.tlog.gz、.gz 与 .crpl2；最近 50 次导入会保存到左侧「历史记录」，点一下即可重新分析。</p>
+                </li>
+            </ol>
+        </section>
+
+        <section class="help-section">
+            <h3 class="help-section-title" data-i18n="helpLiveTitle">实时分析与 OBS</h3>
+            <ol class="help-steps">
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">1</span>
+                        <h4 class="help-step-title" data-i18n="helpLiveStep1Title">开启实时传输</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpLiveStep1Text">TimingShow 设置 →「Advanced」：勾选「Enable Live Hit Streaming」，Listen address 填 127.0.0.1，Live port 填 17832（与 OBS、本页保持一致）；需要时再勾选 Stream angle、Stream margin scale 或 Stream TBPM / CBPM。开启后点「Open Live Analyzer」可直接打开本页。</p>
+                    <figure class="help-figure">
+                        <img src="imgs/help-live-2.png" alt="" width="664" height="303" loading="lazy" decoding="async">
+                        <figcaption>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">1</span><span data-i18n="helpLiveFig1">启用实时传输</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">2</span><span data-i18n="helpLiveFig2">端口 17832</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">3</span><span data-i18n="helpLiveFig3">打开实时分析页面</span></span>
+                        </figcaption>
+                    </figure>
+                </li>
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">2</span>
+                        <h4 class="help-step-title" data-i18n="helpLiveStep2Title">连接本页</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpLiveStep2Text">本页右上角点「实时击打」，端口填 17832 再点「连接」；勾选「断线自动重连」，需要时再勾「打开页面自动连接」。状态变成「实时接收中」后，散点图就会实时更新。</p>
+                    <p class="help-note" data-i18n="helpLiveNote">页面若以 https 托管，而 mod 的本地服务是 http，浏览器会按混合内容拦截；连接失败时改用本地文件或 http 打开本页。</p>
+                </li>
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">3</span>
+                        <h4 class="help-step-title" data-i18n="helpObsStepTitle">在 OBS 里叠加</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpObsStepText">在「实时击打」面板展开「直播视图（OBS）」：勾选要显示的内容，打开「透明背景」，按需选择主题和缩放。点「复制地址」，在 OBS 里添加「浏览器」源并粘贴这个地址；画面没更新时在源属性里刷新缓存。</p>
+                    <figure class="help-figure">
+                        <img src="imgs/help-obs.png" alt="" width="560" height="595" loading="lazy" decoding="async">
+                        <figcaption>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">1</span><span data-i18n="helpObsFig1">选择显示内容</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">2</span><span data-i18n="helpObsFig2">透明背景</span></span>
+                            <span class="help-figure-key"><span class="help-pin" aria-hidden="true">3</span><span data-i18n="helpObsFig3">复制地址到 OBS</span></span>
+                        </figcaption>
+                    </figure>
+                </li>
+            </ol>
+        </section>
+
+        <section class="help-section">
+            <h3 class="help-section-title" data-i18n="helpChartsTitle">图表操作</h3>
+            <dl class="help-cheats">
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsLegendTitle">图例</dt>
+                    <dd data-i18n="helpChartsLegendText">图表上方的图例可以单击，隐藏或恢复对应数据系列；判定分布图下方的图例列出次数与占比。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsZoomTitle">缩放与平移</dt>
+                    <dd data-i18n="helpChartsZoomText">滚轮缩放时间轴，按住左键拖动平移；点页首的「重置缩放」恢复全部图表。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsHoverTitle">悬停</dt>
+                    <dd data-i18n="helpChartsHoverText">鼠标停在点上查看数值与判定；在「散点图设置」里打开「显示击打详情」还能看到逐次击打。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsScatterTitle">散点图设置</dt>
+                    <dd data-i18n="helpChartsScatterText">散点图右上角的设置按钮可切换 Hit 横轴、忽略离群点、判定色带、击打详情、BPM 标记、实时滚动与点大小；图的下方还能按偏移范围筛选。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsListTitle">显示哪些图表</dt>
+                    <dd data-i18n="helpChartsListText">点「显示图表」勾选需要的图表，用旁边的上下箭头调整顺序；设置里的「记住图表显示状态」会保留这些选择。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsExportTitle">导出</dt>
+                    <dd data-i18n="helpChartsExportText">「导出」可把图表合成一张长图、逐项导出图片或信息卡，也能生成 AI 报告（Markdown / JSON / CSV）。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="helpChartsHistoryTitle">历史与对比</dt>
+                    <dd data-i18n="helpChartsHistoryText">左侧「历史记录」保留最近 50 次导入；「双回放对比」可选历史记录或第二份日志，和当前日志逐点对比。</dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+    <div class="help-foot">
+        <p class="help-foot-note" data-i18n="helpFooter">所有分析都在浏览器本地完成，日志不会上传。</p>
+        <button class="btn" id="helpDone" type="button" data-i18n="helpDone">知道了</button>
+    </div>
+</div>
+
 <script src="i18n.js"></script>
 <script src="concrpl2.js"></script>
 <!-- Classic scripts, not modules: the page is also opened straight from disk (file://),
@@ -1026,6 +1179,7 @@
 <script src="js/live.js"></script>
 <script src="js/stream.js"></script>
 <script src="js/export.js"></script>
+<script src="js/help.js"></script>
 
 </body>
 </html>
