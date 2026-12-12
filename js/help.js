@@ -8,6 +8,34 @@
 
     let returnFocus = null;
 
+    // Step 1: the loader choice only swaps the asset name the link carries.
+    // GitHub resolves /releases/latest/download/<asset> to the newest
+    // published release, so the page never has to pin a version number.
+    const releaseAssets = {
+        umm: 'TimingShow.UMM.zip',
+        melon: 'TimingShow.Melon.zip'
+    };
+    const releaseDownloadBase = 'https://github.com/SleepingCui/TimingShow/releases/latest/download/';
+    const loaderSelect = document.getElementById('helpLoaderSelect');
+    const downloadLink = document.getElementById('helpDownloadBtn');
+    const assetLabel = document.getElementById('helpInstallAsset');
+    const loaderNotes = modal.querySelectorAll('[data-install-loader]');
+
+    function syncDownloadTarget() {
+        const loader = releaseAssets[loaderSelect.value] ? loaderSelect.value : 'umm';
+        const asset = releaseAssets[loader];
+        downloadLink.href = releaseDownloadBase + asset;
+        if (assetLabel) assetLabel.textContent = asset;
+        loaderNotes.forEach(function (note) {
+            note.hidden = note.getAttribute('data-install-loader') !== loader;
+        });
+    }
+
+    if (loaderSelect && downloadLink) {
+        loaderSelect.addEventListener('change', syncDownloadTarget);
+        syncDownloadTarget();
+    }
+
     function isOpen() {
         return !modal.hidden;
     }

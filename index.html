@@ -646,7 +646,7 @@
                     <canvas id="hurstChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="hurstNote"></div>
+            <p class="chart-hint" id="hurstHint" hidden></p>
         </div>
 
         <div class="chart-section" id="sectionSpectrum" hidden>
@@ -657,7 +657,6 @@
                     <canvas id="spectrumChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="spectrumNote"></div>
         </div>
 
         <div class="chart-section" id="sectionFatigue" hidden>
@@ -668,7 +667,6 @@
                     <canvas id="fatigueChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="fatigueNote"></div>
         </div>
 
         <div class="chart-section" id="sectionCompensation" hidden>
@@ -679,7 +677,6 @@
                     <canvas id="compensationChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="compensationNote"></div>
         </div>
 
         <div class="chart-section" id="sectionStability" hidden>
@@ -690,7 +687,6 @@
                     <canvas id="stabilityChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="stabilityNote"></div>
         </div>
 
         <div class="chart-section" id="sectionCompare" hidden>
@@ -713,7 +709,7 @@
                     <canvas id="compareChart"></canvas>
                 </div>
             </div>
-            <div class="forensic-note" id="compareNote"></div>
+            <p class="chart-hint" id="compareHint" hidden></p>
         </div>
 
     </div>
@@ -1018,11 +1014,39 @@
     </div>
     <div class="help-body" id="helpBody">
         <section class="help-section">
-            <h3 class="help-section-title" data-i18n="helpCaptureTitle">记录并导入日志</h3>
+            <h3 class="help-section-title" data-i18n="helpCaptureTitle">安装 Mod 并导入日志</h3>
             <ol class="help-steps">
                 <li class="help-step">
                     <div class="help-step-head">
                         <span class="help-step-index" aria-hidden="true">1</span>
+                        <h4 class="help-step-title" data-i18n="helpInstallStepTitle">下载并安装 Mod</h4>
+                    </div>
+                    <p class="help-step-text" data-i18n="helpInstallStepText">选择你在用的加载器，点「下载 Mod」获取最新正式版的压缩包。</p>
+                    <div class="help-install">
+                        <label class="help-install-label" for="helpLoaderSelect" data-i18n="helpInstallLoaderLabel">Mod 加载器</label>
+                        <div class="help-install-row">
+                            <select class="lang-select help-install-select" id="helpLoaderSelect">
+                                <option value="melon" data-i18n="helpInstallLoaderMelon">MelonLoader</option>
+                                <option value="umm" data-i18n="helpInstallLoaderUmm" selected>Unity Mod Manager（UMM）</option>
+                            </select>
+                            <a class="btn help-install-btn" id="helpDownloadBtn" href="https://github.com/SleepingCui/TimingShow/releases/latest/download/TimingShow.UMM.zip" target="_blank" rel="noopener noreferrer">
+                                <svg class="help-install-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5m0 0 2.6-2.6M8 10 5.4 7.4M2.9 13.2h10.2"></path></svg>
+                                <span data-i18n="helpInstallDownload">下载 Mod</span>
+                            </a>
+                        </div>
+                        <p class="help-install-meta">
+                            <span data-i18n="helpInstallLatest">最新正式版</span>
+                            <span aria-hidden="true">·</span>
+                            <code id="helpInstallAsset">TimingShow.UMM.zip</code>
+                            <a class="help-install-all" href="https://github.com/SleepingCui/TimingShow/releases" target="_blank" rel="noopener noreferrer" data-i18n="helpInstallAll">全部版本</a>
+                        </p>
+                    </div>
+                    <p class="help-install-note" data-install-loader="melon" data-i18n="helpInstallNoteMelon" hidden>MelonLoader：把压缩包解压到游戏根目录（需先装好 MelonLoader）。</p>
+                    <p class="help-install-note" data-install-loader="umm" data-i18n="helpInstallNoteUmm">UMM：在 UMM 的「Mods」里点「Install Mod」，选择下载到的压缩包。</p>
+                </li>
+                <li class="help-step">
+                    <div class="help-step-head">
+                        <span class="help-step-index" aria-hidden="true">2</span>
                         <h4 class="help-step-title" data-i18n="helpCaptureStep1Title">在游戏里打开日志记录</h4>
                     </div>
                     <p class="help-step-text" data-i18n="helpCaptureStep1Text">游戏中按 F9（默认）打开 TimingShow 设置，切到「Logging」页：勾选「Enable Timing Logging」，按需开启「Use JSON Log Format」，并确认「Save Path」可写。两种格式都能读，JSON 方便直接用文本编辑器查看。打完一局，日志会出现在同页的列表里。</p>
@@ -1037,7 +1061,7 @@
                 </li>
                 <li class="help-step">
                     <div class="help-step-head">
-                        <span class="help-step-index" aria-hidden="true">2</span>
+                        <span class="help-step-index" aria-hidden="true">3</span>
                         <h4 class="help-step-title" data-i18n="helpCaptureStep2Title">用 Web 分析打开这一局</h4>
                     </div>
                     <p class="help-step-text" data-i18n="helpCaptureStep2Text">在列表里找到刚生成的日志，点该行的「Web Analysis」，浏览器会打开本页并自动载入这份日志。若列表里没有「Web Analysis」，展开下面的排查说明。</p>
@@ -1063,7 +1087,7 @@
                 </li>
                 <li class="help-step">
                     <div class="help-step-head">
-                        <span class="help-step-index" aria-hidden="true">3</span>
+                        <span class="help-step-index" aria-hidden="true">4</span>
                         <h4 class="help-step-title" data-i18n="helpCaptureStep3Title">或者手动导入</h4>
                     </div>
                     <p class="help-step-text" data-i18n="helpCaptureStep3Text">直接把日志文件拖进页面，或点页首的「导入文件」选择文件。支持 .json、.tlog、.tlog.gz、.gz 与 .crpl2；最近 50 次导入会保存到左侧「历史记录」，点一下即可重新分析。</p>
@@ -1145,6 +1169,37 @@
                 <div class="help-cheat">
                     <dt data-i18n="helpChartsHistoryTitle">历史与对比</dt>
                     <dd data-i18n="helpChartsHistoryText">左侧「历史记录」保留最近 50 次导入；「双回放对比」可选历史记录或第二份日志，和当前日志逐点对比。</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="help-section">
+            <h3 class="help-section-title" data-i18n="helpForensicsTitle">取证图表</h3>
+            <p class="help-section-intro" data-i18n="helpForensicsNote">这些图表默认隐藏，在「显示图表」里勾选后才会出现；每个都只回答一个偏移的统计问题。</p>
+            <dl class="help-cheats">
+                <div class="help-cheat">
+                    <dt data-i18n="hurstTitle">Hurst / DFA 长程相关性</dt>
+                    <dd data-i18n="hurstNote">横轴是窗口大小，纵轴是该窗口的波动幅度；在双对数坐标上，拟合直线的斜率就是 Hurst 指数 H，DFA 的斜率是 α。斜率越接近 1，序列的长程记忆越强；接近 0.5 时更接近随机游走。R² 越接近 1，直线拟合越可信；数据点越贴近拟合线，指数越可靠。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="spectrumTitle">偏移频谱</dt>
+                    <dd data-i18n="spectrumNote">横轴是周期（键），纵轴是幅度。窄而高的峰表示偏移在这一周期上反复出现；峰越宽，周期越不稳定。主峰占比是主峰幅度占全部频谱幅度之和的比例；平坦度越接近 0 说明频谱越有结构，越接近 1 越像白噪声；峰数统计频谱中的局部峰，最多显示 8 个。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="fatigueTitle">连击疲劳曲线</dt>
+                    <dd data-i18n="fatigueNote">横轴是当前连击数，纵轴是该连击区间的偏移标准差 σ。曲线上升表示连击越长波动越大，平坦表示关系不大；σ 斜率是每增加 100 连击 σ 的变化量，R² 越接近 1 说明这种线性关系越明显。样本太少的分桶不参与拟合。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="compensationTitle">去趋势 lag-1 补偿</dt>
+                    <dd data-i18n="compensationNote">横轴是按键序号，纵轴是各段先减去滑动均值、再算出的相邻两键残差 lag-1 相关 ρ₁；统计卡里的 ρ₁ 是整段序列的同一统计量。负值表示这一击会部分抵消上一击的偏差，接近 0 表示前后偏差基本无关，正值表示偏差会延续。滑动窗口决定去趋势的尺度，有效配对和分段数表示参与计算的数据量。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="stabilityTitle">滚动 UR 稳定性</dt>
+                    <dd data-i18n="stabilityNote">横轴是按键序号，纵轴是每 100 键窗口的 UR（10σ）。曲线越高表示该段波动越大，起伏表示不同段落稳定性不同；平均滚动 UR 看整体水平，最大滚动 UR 看最不稳定的一段。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="compareTitle">双回放对比</dt>
+                    <dd data-i18n="compareNote">横轴是本文件偏移，纵轴是第二份日志的偏移，每个点是一对相同序号的击打。点越贴近 y = x，两份记录越接近；r 是这些点的相关系数。平均 |差| 是逐点差值的平均大小；容差内占比越高、几乎相同占比越高，逐点差异越小；异号占比看两次偏差方向相反的比例。</dd>
                 </div>
             </dl>
         </section>

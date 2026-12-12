@@ -412,13 +412,13 @@ function collectSectionParts(entry, section) {
     });
 
     const notes = [];
-    section.querySelectorAll('.forensic-note, .axis-crop-badge, .miss-empty').forEach(el => {
+    section.querySelectorAll('.axis-crop-badge, .miss-empty').forEach(el => {
         if (!isElementVisible(el)) return;
         const text = el.textContent.replace(/\s+/g, ' ').trim();
         if (!text) return;
         notes.push({
             text,
-            warning: el.classList.contains('axis-crop-badge') && !el.classList.contains('forensic-note')
+            warning: el.classList.contains('axis-crop-badge')
         });
     });
 

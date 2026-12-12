@@ -66,7 +66,7 @@ function renderHurstChart() {
         });
     }
 
-    const noteEl = document.getElementById('hurstNote');
+    const hintEl = document.getElementById('hurstHint');
 
     if (forensicHurstChart) {
         forensicHurstChart.destroy();
@@ -128,10 +128,16 @@ function renderHurstChart() {
     }
 
     if (!datasets.length) {
-        if (noteEl) noteEl.textContent = t('hurstNotEnough') + ' ' + t('hurstNote');
+        if (hintEl) {
+            hintEl.textContent = t('hurstNotEnough');
+            hintEl.hidden = false;
+        }
         return;
     }
-    if (noteEl) noteEl.textContent = t('hurstNote');
+    if (hintEl) {
+        hintEl.textContent = '';
+        hintEl.hidden = true;
+    }
 
     forensicHurstChart = new Chart(canvas.getContext('2d'), {
         type: 'scatter',
@@ -207,9 +213,6 @@ function renderSpectrumChart() {
                 + '</div><div class="value">' + value + '</div></div>');
         });
     }
-    const noteEl = document.getElementById('spectrumNote');
-    if (noteEl) noteEl.textContent = t('spectrumNote');
-
     if (forensicSpectrumChart) {
         forensicSpectrumChart.destroy();
         forensicSpectrumChart = null;
@@ -282,9 +285,6 @@ function renderFatigueChart() {
                 + '</div><div class="value">' + value + '</div></div>');
         });
     }
-    const noteEl = document.getElementById('fatigueNote');
-    if (noteEl) noteEl.textContent = t('fatigueNote');
-
     if (forensicFatigueChart) {
         forensicFatigueChart.destroy();
         forensicFatigueChart = null;
@@ -356,9 +356,6 @@ function renderCompensationChart() {
                 + '</div><div class="value">' + value + '</div></div>');
         });
     }
-    const noteEl = document.getElementById('compensationNote');
-    if (noteEl) noteEl.textContent = t('compensationNote');
-
     if (forensicCompensationChart) {
         forensicCompensationChart.destroy();
         forensicCompensationChart = null;
@@ -458,9 +455,6 @@ function renderStabilityChart() {
                 + '</div><div class="value">' + value + '</div></div>');
         });
     }
-    const noteEl = document.getElementById('stabilityNote');
-    if (noteEl) noteEl.textContent = t('stabilityNote');
-
     if (forensicStabilityChart) {
         forensicStabilityChart.destroy();
         forensicStabilityChart = null;
@@ -594,19 +588,28 @@ function computeComparison(primary, secondary) {
 
 function renderCompareStats(result) {
     const statsEl = document.getElementById('compareStats');
-    const noteEl = document.getElementById('compareNote');
+    const hintEl = document.getElementById('compareHint');
     if (!statsEl) return;
 
     statsEl.innerHTML = '';
     if (!result) {
-        if (noteEl) noteEl.textContent = t('compareNeedFile');
+        if (hintEl) {
+            hintEl.textContent = t('compareNeedFile');
+            hintEl.hidden = false;
+        }
         return;
     }
+    if (hintEl) {
+        hintEl.textContent = '';
+        hintEl.hidden = true;
+    }
 
+    const unit = getForensicMetrics().isMs ? 'ms' : getUnit().trim();
     const tiles = [
         ['compareOverlap', String(result.count)],
         ['compareCorr', fmtNumber(result.corr, 3)],
-        ['compareMeanAbs', fmtNumber(result.meanAbs, 3) + ' ' + (getForensicMetrics().isMs ? 'ms' : getUnit().trim())],
+        ['compareMeanAbs', fmtNumber(result.meanAbs, 3) + ' ' + unit],
+        ['compareToleranceValue', fmtNumber(result.tolerance, 2) + ' ' + unit],
         ['compareTolerance', fmtPercent(result.withinTolerance, 1)],
         ['compareExact', fmtPercent(result.exact, 2)],
         ['compareOpposite', fmtPercent(result.opposite, 1)]
@@ -616,10 +619,6 @@ function renderCompareStats(result) {
             '<div class="stat-tile"><div class="label">' + t(key)
             + '</div><div class="value">' + value + '</div></div>');
     });
-
-    if (noteEl) {
-        noteEl.textContent = t('compareNote').replace('{tol}', result.tolerance.toFixed(2));
-    }
 }
 
 function drawComparisonChart() {
@@ -867,12 +866,13 @@ function clearForensicPanels() {
             if (el) el.innerHTML = '';
         });
 
-    ['hurstNote', 'spectrumNote', 'fatigueNote', 'compensationNote',
-        'stabilityNote', 'compareNote']
-        .forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = '';
-        });
+    ['hurstHint', 'compareHint'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.textContent = '';
+            el.hidden = true;
+        }
+    });
 
     const nameEl = document.getElementById('forensicCompareName');
     if (nameEl) nameEl.textContent = '';
