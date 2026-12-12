@@ -16,9 +16,9 @@
 
 ## 项目说明
 
-- 纯前端项目：`index.html`、`convert.html`、`stream.html` 与 `js/*.js`、`style.css`、`i18n.js`（由 `i18n.json` 生成），无运行时构建步骤，直接用浏览器打开或静态托管。
+- 纯前端项目：`index.html`、`convert.html`、`stream.html` 与 `js/*.js`、`style.css`、`i18n.js`，无运行时构建步骤，直接用浏览器打开或静态托管。
 - 日志格式由 TimingShow 侧决定：JSON 每击 12 列（`formatVersion` 11），二进制 `v12` 每击末尾带 `tbpm`/`cbpm`；解析集中在 `js/log-parser.js`，字段映射在 `js/data.js`。
-- 多语言文案源在 `i18n.json` 的 zh/en/kr 三块，改完运行 `node tools/build-i18n.js` 生成运行时 `i18n.js`；删除键前先确认无引用。
+- 多语言文案直接维护在 `i18n.js` 的 `I18N_STRINGS` 里，zh/en/kr 三块保持同键；删除键前先确认无引用。
 - `js/charts-judgement.js` 是混合换行且 `-text` 的文件，改动需字节级处理，否则会产生整文件 diff。
 
 ## 提交与远端操作
