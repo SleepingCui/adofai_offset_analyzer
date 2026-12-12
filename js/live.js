@@ -129,18 +129,33 @@ function liveAddress(host, port) {
     return liveHostPart(host == null ? liveState.host : host) + ':' + (port == null ? liveState.port : port);
 }
 
-// The mod only sends Access-Control-Allow-Origin for file:// pages, localhost
-// and loopback; a page served from a LAN IP loads but its fetches fail.
+// The mod answers CORS for file:// pages, the built-in analyzer host and any
+// loopback origin; a page served from a LAN IP loads but its fetches fail.
+const LIVE_BUILTIN_ORIGIN = 'https://sleepingcui.github.io';
+
 function liveOriginAllowed() {
     if (window.location.protocol === 'file:') return true;
     const origin = String(window.location.origin || '');
     if (!origin || origin === 'null') return true;
+    if (origin === LIVE_BUILTIN_ORIGIN) return true;
     try {
-        const host = new URL(origin).hostname;
-        return host === 'localhost' || host === '127.0.0.1';
+        return liveLoopbackHost(new URL(origin).hostname);
     } catch (err) {
         return false;
     }
+}
+
+function liveLoopbackHost(host) {
+    const value = String(host == null ? '' : host).trim().toLowerCase();
+    if (!value) return true;
+    const bare = value.replace(/^\[/, '').replace(/\]$/, '');
+    return bare === 'localhost' || bare === '127.0.0.1' || bare === '::1';
+}
+
+// An https page reaches loopback without complaint, because browsers treat
+// those hosts as trustworthy; a LAN address is the case that gets blocked.
+function liveMixedContentBlocked() {
+    return window.location.protocol === 'https:' && !liveLoopbackHost(liveState.host);
 }
 
 // Accepts a bare port, host:port, or a bracketed IPv6 literal in ?live=.
@@ -752,6 +767,7 @@ function liveErrorMessage(error) {
     // Chrome and Firefox word a refused fetch quite differently; the panel
     // should name the actual address and say why it is most likely failing.
     if (/failed to fetch|networkerror|load failed/i.test(message)) {
+        if (liveMixedContentBlocked()) return t('liveMixedContent').replace('{address}', liveAddress());
         if (!liveOriginAllowed()) return t('liveCorsBlocked');
         if (liveState.probeMissed) return t('liveProbeMissing').replace('{address}', liveAddress());
         return t('liveConnectFailed').replace('{address}', liveAddress());
