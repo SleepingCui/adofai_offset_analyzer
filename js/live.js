@@ -867,14 +867,6 @@ function liveConnect(port, host) {
         liveSetStatus('error');
         return;
     }
-    // The target is always plain http; an https page would be blocked before
-    // the request leaves the browser, so say that instead of "Failed to fetch".
-    if (window.location.protocol === 'https:') {
-        liveState.error = t('liveMixedContent');
-        liveSetStatus('error');
-        return;
-    }
-
     liveState.host = nextHost;
     liveState.port = next;
     liveSavePrefs();
