@@ -293,19 +293,21 @@ function renderFatigueChart() {
     }
     const canvas = document.getElementById('fatigueChart');
     if (!canvas || !fatigue || !fatigue.bins.length) return;
+    const points = fatigue.bins.map(bin => ({ x: bin.midpoint, y: bin.sigma }));
 
     forensicFatigueChart = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             datasets: [{
                 label: t('fatigueLegend'),
-                data: fatigue.bins.map(bin => ({ x: bin.midpoint, y: bin.sigma })),
+                data: points,
                 borderColor: '#ffb74d',
                 backgroundColor: 'rgba(255, 183, 77, 0.18)',
                 borderWidth: 2,
                 pointRadius: 3,
                 tension: 0.25,
-                fill: true
+                fill: true,
+                clip: false
             }]
         },
         options: {
@@ -315,6 +317,7 @@ function renderFatigueChart() {
             scales: {
                 x: {
                     type: 'linear',
+                    max: points[points.length - 1].x,
                     title: { display: true, text: t('fatigueX'), color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
                     ticks: { color: CHART_COLORS.axisTick }
@@ -394,19 +397,23 @@ function renderCompensationChart() {
         };
     }
 
+    const points = lag1.profile.map(point => ({ x: point.hit, y: point.rho }));
+    let lastVisible = points.length - 1;
+    while (lastVisible > 0 && !Number.isFinite(points[lastVisible].y)) lastVisible--;
     forensicCompensationChart = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             datasets: [{
                 label: t('compensationLegend'),
-                data: lag1.profile.map(point => ({ x: point.hit, y: point.rho })),
+                data: points,
                 borderColor: '#4fc3f7',
                 backgroundColor: 'rgba(79, 195, 247, 0.16)',
                 borderWidth: 2,
                 pointRadius: 2,
                 tension: 0.15,
                 fill: true,
-                spanGaps: true
+                spanGaps: true,
+                clip: false
             }]
         },
         options: {
@@ -416,6 +423,7 @@ function renderCompensationChart() {
             scales: {
                 x: {
                     type: 'linear',
+                    max: points[lastVisible].x,
                     title: { display: true, text: t('compensationX'), color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
                     ticks: { color: CHART_COLORS.axisTick }
@@ -463,20 +471,22 @@ function renderStabilityChart() {
     }
     const canvas = document.getElementById('stabilityChart');
     if (!canvas || !values.length) return;
+    const points = values.map(point => ({ x: point.hit, y: point.ur }));
 
     forensicStabilityChart = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             datasets: [{
                 label: t('stabilityLegend'),
-                data: rolling.points.filter(point => point !== null).map(point => ({ x: point.hit, y: point.ur })),
+                data: points,
                 borderColor: '#a0ff4e',
                 backgroundColor: 'rgba(160, 255, 78, 0.12)',
                 borderWidth: 2,
                 pointRadius: 0,
                 tension: 0.2,
                 fill: true,
-                spanGaps: true
+                spanGaps: true,
+                clip: false
             }]
         },
         options: {
@@ -486,6 +496,7 @@ function renderStabilityChart() {
             scales: {
                 x: {
                     type: 'linear',
+                    max: points[points.length - 1].x,
                     title: { display: true, text: t('stabilityX'), color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
                     ticks: { color: CHART_COLORS.axisTick }

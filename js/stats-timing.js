@@ -165,11 +165,15 @@ function computeLag1Compensation(records, options = {}) {
     }
 
     // Chunked profile. Each chunk gets its own short moving average so a drift
-    // inside the chunk is removed before its lag-1 is measured.
+    // inside the chunk is removed before its lag-1 is measured. Split the run
+    // evenly so the final chunk ends on the final hit instead of dropping the
+    // remainder after the last full-size chunk.
     const profile = [];
-    const chunkSize = Math.max(120, Math.min(800, Math.round(n / 24)));
-    for (let start = 0; start + chunkSize <= n; start += chunkSize) {
-        const chunk = values.slice(start, start + chunkSize);
+    const chunkCount = Math.min(24, Math.floor(n / 120));
+    for (let index = 0; index < chunkCount; index++) {
+        const start = Math.floor(index * n / chunkCount);
+        const end = Math.floor((index + 1) * n / chunkCount);
+        const chunk = values.slice(start, end);
         const chunkWindow = Math.max(5, Math.min(51, Math.round(chunk.length * 0.1) | 1));
         const chunkResiduals = detrendByMovingAverage(chunk, chunkWindow);
         let count = 0, csx = 0, csy = 0, csxy = 0, csxx = 0, csyy = 0;
@@ -186,7 +190,7 @@ function computeLag1Compensation(records, options = {}) {
             const vy = csyy / count - my * my;
             if (vx > 0 && vy > 0) chunkRho = (csxy / count - mx * my) / Math.sqrt(vx * vy);
         }
-        const middle = Math.min(records.length - 1, start + Math.floor(chunkSize / 2));
+        const middle = Math.min(records.length - 1, start + Math.floor(chunk.length / 2));
         profile.push({
             hit: Number.isFinite(records[middle][REC.INDEX]) ? records[middle][REC.INDEX] + 1 : middle + 1,
             rho: chunkRho,
@@ -694,11 +698,10 @@ function computeComboFatigue(records) {
         if (!Number.isFinite(value)) return;
 
         const start = Math.floor((combo - 1) / 10) * 10 + 1;
-        const key = Math.min(start, 201);
-        let bucket = buckets.get(key);
+        let bucket = buckets.get(start);
         if (!bucket) {
-            bucket = { start: key, end: key >= 201 ? Infinity : key + 9, sum: 0, sumSq: 0, count: 0 };
-            buckets.set(key, bucket);
+            bucket = { start, end: start + 9, sum: 0, sumSq: 0, count: 0 };
+            buckets.set(start, bucket);
         }
         bucket.sum += value;
         bucket.sumSq += value * value;
