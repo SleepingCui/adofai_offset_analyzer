@@ -1372,6 +1372,21 @@ function exportContextLine() {
         // Difficulty is decoration; never let it break an export.
     }
     pieces.push(t('recordCount') + ': ' + globalOffsets.length.toLocaleString());
+    if (typeof getActiveRange === 'function') {
+        const activeRange = getActiveRange();
+        if (activeRange) {
+            const records = getActiveRecords();
+            if (records.length > 0) {
+                const lastIndex = records.length - 1;
+                const from = getRecordHitNumber(records[0], 0);
+                const to = getRecordHitNumber(records[lastIndex], lastIndex);
+                pieces.push(t('exportRangeContext')
+                    .replace('{from}', String(from))
+                    .replace('{to}', String(to))
+                    .replace('{count}', String(records.length)));
+            }
+        }
+    }
     return pieces.join('  ·  ');
 }
 

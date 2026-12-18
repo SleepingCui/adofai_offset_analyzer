@@ -349,7 +349,8 @@ const MISS_SPECTRUM_PLUGIN = {
 };
 
 function renderMissChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
 
     const unit = getUnit();
     const filterContainer = document.getElementById('missFilterContainer');
@@ -357,16 +358,18 @@ function renderMissChart() {
 
     const useHitBasis = getMissUseHitBasis();
     const useTimeline = !useHitBasis && hasTimelineData();
-    const timeSpan = useTimeline ? getMissTimeSpan(globalOffsets) : null;
+    const timeSpan = useTimeline ? getMissTimeSpan(records) : null;
     const basisEl = document.getElementById('missBasis');
     if (basisEl) basisEl.innerText = useTimeline ? t('missRelTime') : t('missRelHit');
 
-    const points = buildMissPoints(globalOffsets, useTimeline);
-    const totalHits = globalOffsets.length;
-    // The rate is over the hits that could have been a mistake. The tooltip
-    // still reports the full run count, because it names a position in the play
-    // rather than a share of the scoreable hits.
-    const ratedHits = globalOffsets.reduce(
+    const points = buildMissPoints(records, useTimeline);
+    const runHits = globalOffsets.length;
+    const firstHit = getRecordHitNumber(records[0], 0);
+    const lastHit = getRecordHitNumber(records[records.length - 1], records.length - 1);
+    // The rate is over the selected hits that could have been a mistake. The
+    // tooltip still reports the full-run count, because an absolute hit number
+    // means the same thing regardless of which range is being inspected.
+    const ratedHits = records.reduce(
         (count, item) => count + (isMistakeJudgeCode(item[REC.JUDGE]) ? 1 : 0), 0);
 
     const statsEl = document.getElementById('missStats');
@@ -449,15 +452,15 @@ function renderMissChart() {
                     ticks: {
                         color: CHART_COLORS.axisTick,
                         maxTicksLimit: 11,
-                        // The scale stays 0-100 so the strip always spans the whole
-                        // run; only the labels change with the basis. Time mode
-                        // names the moment, hit mode the hit number.
+                        // The scale stays 0-100 so the strip spans the active
+                        // selection; only the labels change with the basis. Time
+                        // mode names the moment, hit mode the absolute hit number.
                         callback: value => {
                             if (timeSpan && timeSpan.span > 0) {
                                 return formatMissTickTime(timeSpan.start + (value / 100) * timeSpan.span);
                             }
                             if (!useTimeline) {
-                                return Math.round(1 + (value / 100) * (totalHits - 1)).toLocaleString();
+                                return Math.round(firstHit + (value / 100) * (lastHit - firstHit)).toLocaleString();
                             }
                             return Math.round(value) + '%';
                         }
@@ -469,7 +472,7 @@ function renderMissChart() {
                 legend: { display: false },
                 tooltip: {
                     enabled: false,
-                    external: context => updateMissTooltip(context, totalHits)
+                    external: context => updateMissTooltip(context, runHits)
                 },
                 zoom: {
                     pan: { enabled: true, mode: 'x' },

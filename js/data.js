@@ -217,11 +217,10 @@ function dominantMarginScale(records) {
 // that wants to be range-aware reads getActiveRecords() and gets tuples back,
 // so one implementation serves both the whole run and a slice of it.
 //
-// Nothing consumes the range yet: the charts predate this layer and still read
-// globalOffsets directly. They migrate one at a time. A chart the user draws the
-// selection *on* -- the scatter plot -- must stay on the whole run and draw the
-// range as an overlay, otherwise brushing collapses the very chart being
-// brushed; see `consumesRange` on CHART_SECTIONS.
+// Range-aware charts opt in with `consumesRange` on CHART_SECTIONS. A selection
+// only exists inside the range window, where every chart is shown and redrawn
+// for the slice, scatter plot included. The main page always has no selection
+// and therefore keeps showing the whole run.
 // ---------------------------------------------------------------------------
 let activeRange = null;        // null = whole run, { start, end } = inclusive hit numbers
 let selectionVersion = 0;      // bumped whenever activeRange or globalOffsets changes
@@ -337,9 +336,14 @@ function scheduleSelectionRender() {
 
     requestAnimationFrame(() => {
         selectionRenderPending = false;
+        // The judgment counters are shared by the stat cards and several charts;
+        // rebuild them for the new slice before those charts draw from them.
+        if (typeof calculateStaticStats === 'function') calculateStaticStats();
+        const rangeMode = typeof isRangeAnalysisWindowOpen === 'function' && isRangeAnalysisWindowOpen();
         CHART_SECTIONS.forEach(entry => {
-            if (entry.consumesRange && entry.visible) entry.render();
+            if (entry.consumesRange && (entry.visible || rangeMode)) entry.render();
         });
+        if (typeof syncRangeAnalysisUI === 'function') syncRangeAnalysisUI();
     });
 }
 

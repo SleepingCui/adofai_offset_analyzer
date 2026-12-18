@@ -2,12 +2,12 @@
 // the combo strip.
 
 function calculateStaticStats() {
-    const totalHits = globalOffsets.length;
-    const validOffsets = globalOffsets.map(item => item[0]).filter(val => !isNaN(val));
+    const records = getActiveRecords(), totalHits = records.length;
+    const validOffsets = records.map(item => item[0]).filter(val => !isNaN(val));
     // UR is defined in milliseconds, so it comes from the ms column regardless
     // of which unit the page is currently plotting. An angle log without per-hit
     // BPM has no ms column and therefore no UR.
-    const msOffsets = globalOffsets.map(item => item[REC.MS]).filter(val => Number.isFinite(val));
+    const msOffsets = records.map(item => item[REC.MS]).filter(val => Number.isFinite(val));
 
     const urCard = document.getElementById('urCard');
 
@@ -34,7 +34,7 @@ function calculateStaticStats() {
     }
 
     for (let i = 0; i <= 15; i++) globalCounts[i] = 0;
-    globalOffsets.forEach(item => {
+    records.forEach(item => {
         const marginType = item[1];
         if (globalCounts[marginType] !== undefined) globalCounts[marginType]++;
     });
@@ -54,8 +54,8 @@ function calculateStaticStats() {
     ];
     
     const xacc = calcXACC(judgementsArray);
-    const perfectCombo = computeLongestRun(globalOffsets, isStreakHitCode);
-    const xperfectCombo = computeLongestRun(globalOffsets, isXPerfectComboHitCode);
+    const perfectCombo = computeLongestRun(records, isStreakHitCode);
+    const xperfectCombo = computeLongestRun(records, isXPerfectComboHitCode);
 
     document.getElementById('statTotal').innerText = totalHits.toLocaleString();
     document.getElementById('statPerfectCombo').innerText = perfectCombo.toString();
@@ -115,7 +115,7 @@ function updateRatioDisplay() {
     const ratioEl = document.getElementById('statRatio');
     const xpRatioEl = document.getElementById('statXPRatio');
 
-    if (globalOffsets.length === 0) {
+    if (getActiveRecords().length === 0) {
         if (ratioEl) ratioEl.innerText = '-';
         if (xpRatioEl) xpRatioEl.innerText = '-';
         return;
@@ -124,7 +124,7 @@ function updateRatioDisplay() {
     const perfectCount = (globalCounts[3] || 0) + (globalCounts[5] || 0);
     const xPerfectCount = globalCounts[4] || 0;
     const autoCount = globalCounts[12] || 0;
-    const total = globalOffsets.length;
+    const total = getActiveRecords().length;
 
     if (ratioEl) {
         ratioEl.innerText = formatRatio(perfectCount + xPerfectCount + autoCount, total);
@@ -163,7 +163,7 @@ function renderXaccChart() {
     const useHitAxis = document.getElementById('xaccUseHitCheckbox')?.checked === true;
     const useTimeline = !useHitAxis && hasTimelineData();
 
-    globalOffsets.forEach((item, index) => {
+    getActiveRecords().forEach((item, index) => {
         const weight = getXaccWeight(item[1]);
         if (weight === null) return;
 
@@ -319,7 +319,8 @@ function buildComboLegend(maxLength) {
 }
 
 function renderComboChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
 
     const filterContainer = document.getElementById('comboFilterContainer');
     if (filterContainer) filterContainer.style.display = 'flex';
@@ -332,8 +333,8 @@ function renderComboChart() {
     // negative span.
     const xs = [];
     let previousX = -Infinity;
-    for (let i = 0; i < globalOffsets.length; i++) {
-        let x = getChartX(globalOffsets[i], i, useHitAxis);
+    for (let i = 0; i < records.length; i++) {
+        let x = getChartX(records[i], i, useHitAxis);
         if (!(x > previousX)) x = previousX + (useHitAxis ? 1 : 0.001);
         xs.push(x);
         previousX = x;
@@ -348,10 +349,10 @@ function renderComboChart() {
         return xs[last] + (spacing > 0 ? spacing : 1);
     };
 
-    const runs = computePerfectRuns(globalOffsets);
+    const runs = computePerfectRuns(records);
     const maxRun = runs.reduce((max, run) => Math.max(max, run.length), 0);
 
-    const segments = buildComboSegments(runs, globalOffsets.length);
+    const segments = buildComboSegments(runs, records.length);
 
     const statsEl = document.getElementById('comboStats');
     if (statsEl) {
@@ -450,13 +451,16 @@ function renderComboChart() {
                     callbacks: {
                         label: function(context) {
                             const segment = context.raw.segment;
+                            const lastIndex = Math.min(segment.end - 1, records.length - 1);
+                            const firstHit = getRecordHitNumber(records[segment.start], segment.start);
+                            const lastHit = getRecordHitNumber(records[lastIndex], lastIndex);
                             const lines = [
                                 `${segment.isRun ? t('comboRun') : t('comboBreak')}: ${segment.length}`,
-                                `${t('keyX')} ${segment.start + 1}-${segment.end}`
+                                `${t('keyX')} ${firstHit}-${lastHit}`
                             ];
 
-                            const from = globalOffsets[segment.start][5];
-                            const to = globalOffsets[Math.min(segment.end, globalOffsets.length - 1)][5];
+                            const from = records[segment.start][5];
+                            const to = records[lastIndex][5];
                             if (Number.isFinite(from) && Number.isFinite(to)) {
                                 lines.push(`${t('timeX')}: ${from.toFixed(0)} ~ ${to.toFixed(0)}`);
                             }

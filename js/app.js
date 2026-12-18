@@ -162,9 +162,11 @@ function updateAllCharts() {
     // Sections are shown before anything renders: Chart.js sizes itself off its
     // container, so rendering into a hidden one would leave a 0x0 canvas behind.
     updatePageState();
+    if (globalOffsets.length === 0) return;
 
+    const rangeMode = typeof isRangeAnalysisWindowOpen === 'function' && isRangeAnalysisWindowOpen();
     CHART_SECTIONS.forEach(entry => {
-        if (entry.visible) entry.render();
+        if (rangeMode || entry.visible) entry.render();
     });
 }
 
@@ -472,9 +474,11 @@ document.getElementById('rollingWindowSlider')?.addEventListener('input', (e) =>
 
     // Refresh the three series in place: rebuilding 10k-point datasets on every
     // slider step would be too slow to drag.
+    const records = getActiveRecords();
     const points = buildRollingPoints(
-        computeRollingStats(globalOffsets, getRollingWindowSize()),
-        isRollingHitAxis()
+        computeRollingStats(records, getRollingWindowSize()),
+        isRollingHitAxis(),
+        records
     );
     rollingChart.data.datasets[0].data = points.upper;
     rollingChart.data.datasets[1].data = points.mean;

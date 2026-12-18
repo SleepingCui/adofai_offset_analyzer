@@ -42,15 +42,17 @@ function readScatterWindowSeconds() {
 // Anchors the follow window at the newest hit and walks back to the first one
 // that still falls inside it. Chart.js gets min/max, so the window stays exactly
 // as wide as asked while the newest hit always sits at the right edge.
-function computeFollowWindow(useHitAxis, useTimeline) {
-    const lastIndex = globalOffsets.length - 1;
-    const max = getChartX(globalOffsets[lastIndex], lastIndex, useHitAxis);
+function computeFollowWindow(useHitAxis, useTimeline, records) {
+    const source = records || globalOffsets;
+    const lastIndex = source.length - 1;
+    if (lastIndex < 0) return null;
+    const max = getChartX(source[lastIndex], lastIndex, useHitAxis);
     const min = Math.max(0, useTimeline
         ? max - readScatterWindowSeconds() * 1000
         : max - LIVE_FOLLOW_WINDOW_HITS);
     let start = 0;
     for (let index = lastIndex; index >= 0; index--) {
-        if (getChartX(globalOffsets[index], index, useHitAxis) < min) {
+        if (getChartX(source[index], index, useHitAxis) < min) {
             start = index + 1;
             break;
         }
@@ -313,7 +315,19 @@ function buildJudgeBandAnnotations(records, useHitAxis, dynamicBands) {
 }
 
 function renderScatterChart() {
-    if (globalOffsets.length === 0) return;
+    // The scatter plot follows the selection made in the range window, just
+    // like every other chart there. On the main page there is no selection,
+    // so getActiveRecords() hands back the whole run.
+    const scatterRecords = getActiveRecords();
+    if (scatterRecords.length === 0) return;
+
+    const scatterCounts = new Array(16).fill(0);
+    let scatterSum = 0;
+    scatterRecords.forEach(item => {
+        if (scatterCounts[item[1]] !== undefined) scatterCounts[item[1]]++;
+        if (!isNaN(item[0])) scatterSum += item[0];
+    });
+    const scatterAvg = scatterSum / scatterRecords.length;
 
     bindScatterRenderGuard();
     if (performance.now() < scatterRenderHoldUntil) return;
@@ -327,31 +341,31 @@ function renderScatterChart() {
     if (unit1) unit1.innerText = unit.trim();
     if (unit2) unit2.innerText = unit.trim();
 
-    const { lowerBound, upperBound } = calculateOutlierBounds(globalOffsets);
+    const { lowerBound, upperBound } = calculateOutlierBounds(scatterRecords);
     const useHitAxis = document.getElementById('scatterUseHitCheckbox')?.checked === true;
     const useTimeline = !useHitAxis && hasTimelineData();
     // Follow only makes sense while data is still arriving; a finished run keeps
     // the usual whole-run fit so nothing is hidden behind the window.
     const followLive = scatterLiveFollowing();
     const pinnedView = followLive ? scatterPinnedBounds() : null;
-    const followWindow = followLive && !pinnedView ? computeFollowWindow(useHitAxis, useTimeline) : null;
+    const followWindow = followLive && !pinnedView ? computeFollowWindow(useHitAxis, useTimeline, scatterRecords) : null;
     const renderStart = followWindow ? followWindow.start : 0;
     const showBands = document.getElementById('scatterShowBandsCheckbox')?.checked === true;
     const dynamicBands = document.getElementById('scatterDynamicBandsCheckbox')?.checked === true;
     syncDynamicBandsVisibility();
     syncScatterWindowVisibility();
     const annotations = showBands
-        ? buildJudgeBandAnnotations(globalOffsets, useHitAxis, dynamicBands)
+        ? buildJudgeBandAnnotations(scatterRecords, useHitAxis, dynamicBands)
         : {};
 
     // Tempo-change guides sit above the bands but share their annotation
     // container, so one rebuild covers both switches.
     if (document.getElementById('scatterBpmMarksCheckbox')?.checked === true) {
-        Object.assign(annotations, buildBpmChangeMarkers(globalOffsets, useHitAxis));
+        Object.assign(annotations, buildBpmChangeMarkers(scatterRecords, useHitAxis));
     }
     const datasetsMap = {};
     getDisplayOrder().forEach(i => {
-        if ((i === 12 || i === 10) && (!globalCounts[i] || globalCounts[i] === 0)) return;
+        if ((i === 12 || i === 10) && (!scatterCounts[i] || scatterCounts[i] === 0)) return;
         
         const definition = getMarginDefinition(i);
         datasetsMap[i] = {
@@ -370,10 +384,10 @@ function renderScatterChart() {
     let ignoredCount = 0;
     let inRangeCount = 0;
 
-    // The badges describe the whole run even while the plot follows a window,
-    // so they are counted separately from what gets drawn.
-    for (let index = 0; index < globalOffsets.length; index++) {
-        const yValue = globalOffsets[index][0];
+    // The badges describe the same selected records as the plot, even while a
+    // live viewport shows only its newest window.
+    for (let index = 0; index < scatterRecords.length; index++) {
+        const yValue = scatterRecords[index][0];
         const isOutlier = (yValue < lowerBound || yValue > upperBound);
         if (ignoreOutliers && isOutlier) ignoredCount++;
         // Counted independently of the outlier filter: this badge reports the
@@ -383,8 +397,8 @@ function renderScatterChart() {
         if (withinRange && !isNaN(yValue)) inRangeCount++;
     }
 
-    for (let index = renderStart; index < globalOffsets.length; index++) {
-        const item = globalOffsets[index];
+    for (let index = renderStart; index < scatterRecords.length; index++) {
+        const item = scatterRecords[index];
         const yValue = item[0];
         const marginType = item[1];
         const isOutlier = (yValue < lowerBound || yValue > upperBound);
@@ -425,14 +439,14 @@ function renderScatterChart() {
 
         const finalDatasets = Object.values(datasetsMap);
 
-    let displayAvg = globalAvg;
-    if (globalOffsets.length > 0) {
+    let displayAvg = scatterAvg;
+    if (scatterRecords.length > 0) {
         const avgLineData = [];
         let runningSum = 0;
         let runningCount = 0;
 
-        for (let index = renderStart; index < globalOffsets.length; index++) {
-            const yValue = globalOffsets[index][0];
+        for (let index = renderStart; index < scatterRecords.length; index++) {
+            const yValue = scatterRecords[index][0];
             if (!isNaN(yValue)) {
                 if (ignoreOutliers && (yValue < lowerBound || yValue > upperBound)) continue;
                 if (minOffsetFilter !== null && yValue < minOffsetFilter) continue;
@@ -440,7 +454,7 @@ function renderScatterChart() {
 
                 runningSum += yValue;
                 runningCount++;
-                avgLineData.push({ x: getChartX(globalOffsets[index], index, useHitAxis), y: runningSum / runningCount });
+                avgLineData.push({ x: getChartX(scatterRecords[index], index, useHitAxis), y: runningSum / runningCount });
             }
         }
 

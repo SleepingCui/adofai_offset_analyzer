@@ -3851,3 +3851,483 @@ body.stream-transparent .stats-card {
         padding: 8px;
     }
 }
+
+/* STREAMING_CHUNK:Range analysis workspace and launcher... */
+body.range-window-open {
+    overflow: hidden;
+}
+
+/* The launcher sits directly above the chart picker. A thin cyan rail and an
+   unobtrusive wash distinguish it from the neutral config button without
+   competing with the primary import action. */
+.range-launcher {
+    position: relative;
+    overflow: hidden;
+    border-color: var(--info-soft-border);
+    background: linear-gradient(135deg, var(--info-soft-bg), transparent 68%), var(--panel-color);
+}
+
+.range-launcher::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: var(--info-color);
+    opacity: 0.85;
+}
+
+.range-launcher svg {
+    color: var(--info-color);
+    opacity: 1;
+}
+
+.range-launcher:hover {
+    background: linear-gradient(135deg, var(--info-soft-bg), transparent 68%), var(--control-hover);
+    border-color: var(--info-color);
+}
+
+.range-launcher:focus-visible {
+    outline: 2px solid var(--info-color);
+    outline-offset: 3px;
+}
+
+/* A native <dialog> in the top layer: the main page stays frozen behind the
+   dimmed backdrop, and all existing chart canvases move here as live nodes. */
+.range-dialog {
+    box-sizing: border-box;
+    width: min(1360px, calc(100vw - 40px));
+    max-width: none;
+    height: min(920px, calc(100vh - 36px));
+    height: min(920px, calc(100dvh - 36px));
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    color: var(--text-color);
+    font-family: inherit;
+    background: var(--panel-color);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    box-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+    overflow: hidden;
+}
+
+.range-dialog:not([open]) {
+    display: none;
+}
+
+.range-dialog::backdrop {
+    background: rgba(3, 8, 14, 0.76);
+    backdrop-filter: blur(6px);
+}
+
+.range-dialog[open] {
+    animation: range-dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.range-dialog[open]::backdrop {
+    animation: range-dialog-backdrop-in 0.2s ease-out;
+}
+
+@keyframes range-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes range-dialog-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.range-dialog-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: radial-gradient(ellipse 65% 250px at 82% 0%, var(--info-soft-bg), transparent 72%), var(--panel-color);
+}
+
+/* Header: range controls live above the scrollable analysis surface. */
+.range-analysis {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 24px 30px 20px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    transition: border-color 0.2s ease;
+}
+
+.range-analysis.is-active {
+    border-bottom-color: var(--info-soft-border);
+}
+
+.range-analysis-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+}
+
+.range-analysis-copy {
+    flex: 1 1 430px;
+    min-width: 0;
+}
+
+.range-analysis-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 6px;
+    color: var(--info-color);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    line-height: 1.4;
+}
+
+.range-analysis-eyebrow::before {
+    content: "";
+    width: 20px;
+    height: 1px;
+    background: var(--info-color);
+    box-shadow: 0 0 10px var(--info-color);
+}
+
+.range-analysis-title {
+    margin: 0 0 6px;
+    color: var(--text-color);
+    font-size: clamp(1.25rem, 1.7vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.range-analysis-hint {
+    max-width: 72ch;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    line-height: 1.6;
+}
+
+.range-analysis-head-aside {
+    display: flex;
+    flex: 1 1 360px;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+}
+
+.range-analysis-status {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 34px;
+    color: var(--text-strong);
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.range-analysis-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    color: var(--text-muted);
+    background: var(--control-bg);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.range-analysis-badge::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.65;
+}
+
+.range-analysis.is-active .range-analysis-badge {
+    color: var(--info-color);
+    background: var(--info-soft-bg);
+    border-color: var(--info-soft-border);
+}
+
+.range-analysis.is-active .range-analysis-badge::before {
+    background: var(--info-color);
+    opacity: 1;
+}
+
+.range-dialog-close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 6px 10px;
+    color: var(--text-muted);
+    background: var(--control-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.range-dialog-close:hover {
+    color: var(--text-color);
+    background: var(--control-hover);
+    border-color: var(--text-faint);
+}
+
+.range-dialog-close:focus-visible {
+    outline: 2px solid var(--info-soft-border);
+    outline-offset: 2px;
+}
+
+.range-analysis-form {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.range-number-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+}
+
+.range-number-field input {
+    box-sizing: border-box;
+    width: 142px;
+    max-width: 100%;
+    padding: 9px 12px;
+    color: var(--text-color);
+    background: var(--control-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    transition: var(--transition);
+}
+
+.range-number-field input:hover {
+    border-color: var(--text-faint);
+}
+
+.range-number-field input:focus-visible {
+    border-color: var(--info-color);
+    outline: 2px solid var(--info-soft-border);
+    outline-offset: 1px;
+}
+
+.range-analysis-separator {
+    align-self: flex-end;
+    padding-bottom: 8px;
+    color: var(--text-faint);
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.range-analysis-form .btn {
+    min-height: 40px;
+}
+
+.range-analysis-reset:disabled {
+    color: var(--text-strong);
+    background-color: var(--btn-neutral-bg);
+    border-color: var(--card-border);
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.range-analysis-error {
+    margin: -4px 0 0;
+    color: var(--danger-soft-text);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.range-analysis-error[hidden] {
+    display: none;
+}
+
+.range-analysis-footnote {
+    margin: 0;
+    padding-top: 12px;
+    color: var(--text-faint);
+    border-top: 1px solid var(--hairline);
+    font-size: 0.76rem;
+    line-height: 1.55;
+}
+
+/* Analysis surface: sits a step darker than the header so the moved stat
+   cards and chart frames read as content inside the window. */
+.range-dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 26px 30px 38px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--card-border) transparent;
+    scrollbar-width: thin;
+    background: var(--bg-color);
+}
+
+.range-dialog-content .charts-container {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+@media (max-width: 960px) {
+    .range-analysis-head-aside {
+        justify-content: space-between;
+    }
+
+    .range-analysis-status {
+        justify-content: flex-start;
+        text-align: left;
+    }
+}
+
+@media (max-width: 768px) {
+    .range-dialog {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .range-dialog-shell {
+        border-radius: 0;
+    }
+
+    .range-analysis {
+        gap: 12px;
+        padding: 16px 16px 14px;
+    }
+
+    .range-analysis-head {
+        gap: 10px 16px;
+    }
+
+    .range-analysis-copy {
+        flex-basis: 100%;
+    }
+
+    .range-analysis-title {
+        margin-bottom: 4px;
+        font-size: 1.2rem;
+    }
+
+    .range-analysis-hint {
+        font-size: 0.8rem;
+        line-height: 1.5;
+    }
+
+    .range-analysis-head-aside {
+        flex-basis: 100%;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .range-analysis-status {
+        flex: 1 1 200px;
+        justify-content: flex-start;
+        min-height: 30px;
+        font-size: 0.82rem;
+        text-align: left;
+    }
+
+    .range-dialog-close {
+        min-height: 32px;
+        padding: 5px 9px;
+    }
+
+    .range-analysis-form {
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .range-analysis-separator {
+        display: none;
+    }
+
+    .range-number-field {
+        flex: 1 1 120px;
+        min-width: 0;
+    }
+
+    .range-number-field input {
+        width: 100%;
+    }
+
+    .range-analysis-form .btn {
+        flex: 1 1 auto;
+        width: auto;
+        min-height: 40px;
+    }
+
+    .range-analysis-footnote {
+        padding-top: 10px;
+    }
+
+    .range-dialog-content {
+        padding: 18px 14px 26px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .range-dialog[open],
+    .range-dialog[open]::backdrop {
+        animation: none;
+    }
+}

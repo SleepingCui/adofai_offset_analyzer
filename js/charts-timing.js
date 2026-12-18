@@ -41,14 +41,18 @@ function computeHistogramFwhm(bins) {
 }
 
 function renderDistributionChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
     
     const unit = getUnit();
-    const stats = calculateStatistics();
-    globalStdDev = stats.stdDev;
+    // Local to this render: the distribution describes the active Hit range,
+    // while the scatter plot keeps its own whole-run references.
+    const stats = calculateStatistics(records);
+    const mean = stats.mean;
+    const stdDev = stats.stdDev;
     
     const showOutOfRange = isChartShowOutOfRange('distribution');
-    const histogramData = createHistogramData(globalOffsets, 60, showOutOfRange ? null : calculateRobustAxisRange(globalOffsets));
+    const histogramData = createHistogramData(records, 60, showOutOfRange ? null : calculateRobustAxisRange(records));
     // An import whose offsets are all non-numeric yields no bins; the plot is
     // empty in that case, so fall back to a placeholder axis.
     const hasBins = histogramData.length > 0;
@@ -58,7 +62,7 @@ function renderDistributionChart() {
     // Points the cropped axis left off the histogram. Everything else on this
     // chart (mu, sigma, skew, kurtosis, the +/-1sigma lines) still uses the full
     // data set, so the badge is the only place this is visible.
-    const outsideCount = globalOffsets.reduce((count, item) => {
+    const outsideCount = records.reduce((count, item) => {
         const value = item[0];
         return (!isNaN(value) && (value < xMin || value > xMax)) ? count + 1 : count;
     }, 0);
@@ -77,16 +81,16 @@ function renderDistributionChart() {
     }
 
     const normalCurveData = [];
-    if (globalStdDev > 0) {
+    if (stdDev > 0) {
         const step = (xMax - xMin) / 200;
 
         const maxCount = Math.max(...histogramData.map(bin => bin.count), 1);
-        const scaleFactor = maxCount / gaussianPDF(globalAvg, globalAvg, globalStdDev);
+        const scaleFactor = maxCount / gaussianPDF(mean, mean, stdDev);
         
         for (let x = xMin; x <= xMax; x += step) {
             normalCurveData.push({
                 x: x,
-                y: gaussianPDF(x, globalAvg, globalStdDev) * scaleFactor
+                y: gaussianPDF(x, mean, stdDev) * scaleFactor
             });
         }
     }
@@ -95,11 +99,11 @@ function renderDistributionChart() {
     distStatsContainer.innerHTML = `
         <div class="stat-tile">
             <div class="label">${t('mean')}</div>
-            <div class="value">${globalAvg.toFixed(2)}${unit}</div>
+            <div class="value">${mean.toFixed(2)}${unit}</div>
         </div>
         <div class="stat-tile">
             <div class="label">${t('stdDev')}</div>
-            <div class="value">${globalStdDev.toFixed(2)}${unit}</div>
+            <div class="value">${stdDev.toFixed(2)}${unit}</div>
         </div>
         <div class="stat-tile">
             <div class="label">${t('skewness')}</div>
@@ -119,16 +123,15 @@ function renderDistributionChart() {
         </div>
     `;
     
-    const validOffsets = globalOffsets.map(item => item[0]).filter(val => !isNaN(val));
-    if (validOffsets.length > 0 && globalStdDev > 0) {
+    const validOffsets = records.map(item => item[0]).filter(val => !isNaN(val));
+    if (validOffsets.length > 0 && stdDev > 0) {
         const n = validOffsets.length;
-        const mean = globalAvg;
         
-        const skewness = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / globalStdDev, 3), 0) / n;
+        const skewness = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / stdDev, 3), 0) / n;
         document.getElementById('skewnessValue').textContent = skewness.toFixed(3);
         
         // Raw (not excess) kurtosis, so the guide's 3.2 threshold applies directly.
-        const kurtosis = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / globalStdDev, 4), 0) / n;
+        const kurtosis = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / stdDev, 4), 0) / n;
         document.getElementById('kurtosisValue').textContent = kurtosis.toFixed(3);
 
         const fwhm = computeHistogramFwhm(histogramData);
@@ -153,14 +156,14 @@ function renderDistributionChart() {
     const annotationsConfig = {
         meanLine: {
             type: 'line',
-            xMin: globalAvg,
-            xMax: globalAvg,
+            xMin: mean,
+            xMax: mean,
             borderColor: CHART_COLORS.meanLine,
             borderWidth: 2,
             borderDash: [5, 5],
             label: {
                 display: true,
-                content: `μ = ${globalAvg.toFixed(2)}${unit}`,
+                content: `μ = ${mean.toFixed(2)}${unit}`,
                 position: 'start',
                 backgroundColor: CHART_COLORS.meanLabelBg,
                 color: '#fff',
@@ -170,11 +173,11 @@ function renderDistributionChart() {
         }
     };
     
-    if (globalStdDev > 0) {
+    if (stdDev > 0) {
         annotationsConfig.oneSigmaPlus = {
             type: 'line',
-            xMin: globalAvg + globalStdDev,
-            xMax: globalAvg + globalStdDev,
+            xMin: mean + stdDev,
+            xMax: mean + stdDev,
             borderColor: 'rgba(79, 195, 247, 0.6)',
             borderWidth: 1.5,
             borderDash: [3, 3],
@@ -191,8 +194,8 @@ function renderDistributionChart() {
         
         annotationsConfig.oneSigmaMinus = {
             type: 'line',
-            xMin: globalAvg - globalStdDev,
-            xMax: globalAvg - globalStdDev,
+            xMin: mean - stdDev,
+            xMax: mean - stdDev,
             borderColor: 'rgba(79, 195, 247, 0.6)',
             borderWidth: 1.5,
             borderDash: [3, 3],

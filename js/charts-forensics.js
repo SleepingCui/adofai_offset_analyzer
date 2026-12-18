@@ -29,7 +29,9 @@ function fmtPercent(value, digits) {
 }
 
 function getForensicRecords() {
-    return globalPlayers[activePlayer] || globalOffsets || [];
+    return typeof getActiveRecords === 'function'
+        ? getActiveRecords()
+        : (globalPlayers[activePlayer] || globalOffsets || []);
 }
 
 function getForensicMetrics() {

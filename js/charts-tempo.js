@@ -25,12 +25,13 @@ function getHeaderBpmFallbacks() {
     };
 }
 
-function buildBpmSeries(useHitAxis) {
+function buildBpmSeries(useHitAxis, records) {
+    if (!records) records = getActiveRecords();
     const fallback = getHeaderBpmFallbacks();
     const fallbackEffective = headerEffectiveBpm();
     const series = { effective: [], speed: [], cbpm: [], kps: [] };
 
-    globalOffsets.forEach((item, index) => {
+    records.forEach((item, index) => {
         const x = getChartX(item, index, useHitAxis);
         if (!Number.isFinite(x)) return;
 
@@ -220,7 +221,8 @@ function bpmDiffers(a, b) {
 }
 
 function renderBpmChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
 
     const filterContainer = document.getElementById('bpmFilterContainer');
     if (filterContainer) filterContainer.style.display = 'flex';
@@ -228,8 +230,8 @@ function renderBpmChart() {
     const useHitAxis = isBpmHitAxis();
     const useTimeline = !useHitAxis && hasTimelineData();
     const unit = getUnit();
-    const series = buildBpmSeries(useHitAxis);
-    const segments = buildBpmSegments(globalOffsets);
+    const series = buildBpmSeries(useHitAxis, records);
+    const segments = buildBpmSegments(records);
 
     const statsEl = document.getElementById('bpmStats');
     if (statsEl) {
@@ -255,7 +257,7 @@ function renderBpmChart() {
         `;
     }
 
-    renderBpmSegmentTable(segments, globalOffsets, unit);
+    renderBpmSegmentTable(segments, records, unit);
 
     const showSpeed = document.getElementById('bpmSpeedCheckbox')?.checked === true;
     const showCbpm = document.getElementById('bpmCbpmCheckbox')?.checked === true;
@@ -418,10 +420,11 @@ function buildFloorGroups(records) {
 }
 
 function renderReturnChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
 
     const unit = getUnit();
-    const pairs = buildReturnPairs(globalOffsets);
+    const pairs = buildReturnPairs(records);
     const correlation = computeCorrelation(pairs);
     const verdictKey = getReturnVerdictKey(correlation);
     const limit = getSymmetricOffsetLimit(pairs, isChartShowOutOfRange('returnMap'));

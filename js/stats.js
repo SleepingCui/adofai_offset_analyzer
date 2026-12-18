@@ -365,8 +365,9 @@ function gaussianPDF(x, mean, stdDev) {
     return coefficient * Math.exp(exponent);
 }
 
-function calculateStatistics() {
-    const validOffsets = globalOffsets.map(item => item[0]).filter(val => !isNaN(val));
+function calculateStatistics(records) {
+    if (!records) records = globalOffsets;
+    const validOffsets = records.map(item => item[0]).filter(val => !isNaN(val));
     const n = validOffsets.length;
     
     if (n === 0) return { mean: 0, stdDev: 0 };

@@ -484,18 +484,19 @@ let heatmapChart = null;
 //
 // Beyond `render`, an entry may carry two optional hooks:
 //   consumesRange -- read getActiveRecords() instead of globalOffsets, and be
-//                    re-rendered when the selection changes. A chart that hosts
-//                    the brush (the scatter plot) must leave this off: it stays
-//                    on the whole run and draws the range as an overlay, or the
-//                    brush would collapse the chart it is drawn on.
+//                    re-rendered when the selection changes. The selection can
+//                    only be set from the range window, where every chart is
+//                    temporarily shown and follows that selection. On the main
+//                    page the selection is cleared, so every chart is whole-run.
 //   onClear       -- own cleanup, called by clearData(). Registering it is what
 //                    retires a module's hardcoded block in clearData().
 // The four original charts below predate the selection layer and still clear
 // themselves in clearData(); everything registered after them owns its cleanup.
 const CHART_SECTIONS = [
-    { key: 'scatter', sectionId: 'sectionScatter', titleKey: 'scatterTitle', defaultVisible: true, render: () => renderScatterChart() },
+    { key: 'scatter', sectionId: 'sectionScatter', titleKey: 'scatterTitle', defaultVisible: true, consumesRange: true, render: () => renderScatterChart() },
     {
         key: 'miss', sectionId: 'sectionMiss', titleKey: 'missTitle', defaultVisible: true,
+        consumesRange: true,
         render: () => renderMissChart(),
         onClear: () => {
             if (missChart) { missChart.destroy(); missChart = null; }
@@ -530,9 +531,9 @@ const CHART_SECTIONS = [
             if (barEl) barEl.style.background = '';
         }
     },
-    { key: 'rolling', sectionId: 'sectionRolling', titleKey: 'rollingTitle', defaultVisible: false, render: () => renderRollingChart() },
-    { key: 'bpm', sectionId: 'sectionBpm', titleKey: 'bpmTitle', defaultVisible: false, render: () => renderBpmChart() },
-    { key: 'returnMap', sectionId: 'sectionReturn', titleKey: 'returnTitle', defaultVisible: false, axisCrop: true, render: () => renderReturnChart() },
+    { key: 'rolling', sectionId: 'sectionRolling', titleKey: 'rollingTitle', defaultVisible: false, consumesRange: true, render: () => renderRollingChart() },
+    { key: 'bpm', sectionId: 'sectionBpm', titleKey: 'bpmTitle', defaultVisible: false, consumesRange: true, render: () => renderBpmChart() },
+    { key: 'returnMap', sectionId: 'sectionReturn', titleKey: 'returnTitle', defaultVisible: false, axisCrop: true, consumesRange: true, render: () => renderReturnChart() },
     {
         key: 'acf', sectionId: 'sectionAcf', titleKey: 'acfTitle', defaultVisible: false,
         // Sits next to the return map on purpose: that one is this chart's lag 1,
@@ -547,7 +548,7 @@ const CHART_SECTIONS = [
             if (noteEl) { noteEl.innerText = ''; noteEl.style.display = 'none'; }
         }
     },
-    { key: 'distribution', sectionId: 'sectionDistribution', titleKey: 'distTitle', defaultVisible: true, axisCrop: true, render: () => renderDistributionChart() },
+    { key: 'distribution', sectionId: 'sectionDistribution', titleKey: 'distTitle', defaultVisible: true, axisCrop: true, consumesRange: true, render: () => renderDistributionChart() },
     {
         key: 'delta', sectionId: 'sectionDelta', titleKey: 'deltaTitle', defaultVisible: false, axisCrop: true,
         // The first range-aware module: it pairs neighbours *within the
@@ -563,18 +564,18 @@ const CHART_SECTIONS = [
             if (badgeEl) badgeEl.style.display = 'none';
         }
     },
-    { key: 'pie', sectionId: 'sectionPie', titleKey: 'pieTitle', defaultVisible: true, render: () => renderJudgementStrip() },
-    { key: 'xacc', sectionId: 'sectionXacc', titleKey: 'xaccTitle', defaultVisible: true, render: () => renderXaccChart() },
-    { key: 'combo', sectionId: 'sectionCombo', titleKey: 'comboTitle', defaultVisible: false, render: () => renderComboChart() },
+    { key: 'pie', sectionId: 'sectionPie', titleKey: 'pieTitle', defaultVisible: true, consumesRange: true, render: () => renderJudgementStrip() },
+    { key: 'xacc', sectionId: 'sectionXacc', titleKey: 'xaccTitle', defaultVisible: true, consumesRange: true, render: () => renderXaccChart() },
+    { key: 'combo', sectionId: 'sectionCombo', titleKey: 'comboTitle', defaultVisible: false, consumesRange: true, render: () => renderComboChart() },
     // The forensic panels are deliberately opt-in: each one answers a narrow
     // question and they would bury the timing charts if they opened with every
     // import. They all share one cleanup hook, which owns the caches too.
-    { key: 'hurst', sectionId: 'sectionHurst', titleKey: 'hurstTitle', defaultVisible: false, render: () => renderHurstChart(), onClear: () => clearForensicPanels() },
-    { key: 'spectrum', sectionId: 'sectionSpectrum', titleKey: 'spectrumTitle', defaultVisible: false, render: () => renderSpectrumChart(), onClear: () => clearForensicPanels() },
-    { key: 'fatigue', sectionId: 'sectionFatigue', titleKey: 'fatigueTitle', defaultVisible: false, render: () => renderFatigueChart(), onClear: () => clearForensicPanels() },
-    { key: 'compensation', sectionId: 'sectionCompensation', titleKey: 'compensationTitle', defaultVisible: false, render: () => renderCompensationChart(), onClear: () => clearForensicPanels() },
-    { key: 'stability', sectionId: 'sectionStability', titleKey: 'stabilityTitle', defaultVisible: false, render: () => renderStabilityChart(), onClear: () => clearForensicPanels() },
-    { key: 'compare', sectionId: 'sectionCompare', titleKey: 'compareTitle', defaultVisible: false, render: () => renderCompareChart(), onClear: () => clearForensicPanels() }
+    { key: 'hurst', sectionId: 'sectionHurst', titleKey: 'hurstTitle', defaultVisible: false, consumesRange: true, render: () => renderHurstChart(), onClear: () => clearForensicPanels() },
+    { key: 'spectrum', sectionId: 'sectionSpectrum', titleKey: 'spectrumTitle', defaultVisible: false, consumesRange: true, render: () => renderSpectrumChart(), onClear: () => clearForensicPanels() },
+    { key: 'fatigue', sectionId: 'sectionFatigue', titleKey: 'fatigueTitle', defaultVisible: false, consumesRange: true, render: () => renderFatigueChart(), onClear: () => clearForensicPanels() },
+    { key: 'compensation', sectionId: 'sectionCompensation', titleKey: 'compensationTitle', defaultVisible: false, consumesRange: true, render: () => renderCompensationChart(), onClear: () => clearForensicPanels() },
+    { key: 'stability', sectionId: 'sectionStability', titleKey: 'stabilityTitle', defaultVisible: false, consumesRange: true, render: () => renderStabilityChart(), onClear: () => clearForensicPanels() },
+    { key: 'compare', sectionId: 'sectionCompare', titleKey: 'compareTitle', defaultVisible: false, consumesRange: true, render: () => renderCompareChart(), onClear: () => clearForensicPanels() }
 ];
 CHART_SECTIONS.forEach(entry => {
     entry.visible = entry.defaultVisible;
@@ -804,13 +805,14 @@ function setChartVisible(key, visible) {
 
     entry.visible = visible;
     const section = document.getElementById(entry.sectionId);
-    if (section) section.hidden = !visible || globalOffsets.length === 0;
+    const rangeMode = typeof isRangeAnalysisWindowOpen === 'function' && isRangeAnalysisWindowOpen();
+    if (section) section.hidden = globalOffsets.length === 0 || (!rangeMode && !visible);
 
     // Chart.js sizes itself off its container, so a chart built while its
     // section was hidden comes back as a 0x0 canvas. Always (re)render after
     // the section is on screen again.
     if (visible) entry.render();
-    if (key === 'scatter' && !visible) setScatterSettingsOpen(false);
+    if (key === 'scatter' && !visible && !rangeMode) setScatterSettingsOpen(false);
     saveChartState();
 }
 
@@ -831,7 +833,8 @@ function setChartShowOutOfRange(key, showOutOfRange) {
         if (input.dataset.showOutOfRange === key) input.checked = entry.showOutOfRange;
     });
 
-    if (entry.visible && globalOffsets.length > 0) entry.render();
+    const rangeMode = typeof isRangeAnalysisWindowOpen === 'function' && isRangeAnalysisWindowOpen();
+    if ((entry.visible || rangeMode) && globalOffsets.length > 0) entry.render();
     saveChartState();
 }
 
@@ -864,6 +867,13 @@ function resetAllChartZoom() {
 // the title, the language selector and one centred prompt.
 function updatePageState() {
     const hasData = globalOffsets.length > 0;
+    const rangeMode = typeof isRangeAnalysisWindowOpen === 'function' && isRangeAnalysisWindowOpen();
+    // The window cannot show an empty workspace. Closing restores the main
+    // page and re-enters here after the dialog is no longer open.
+    if (!hasData && rangeMode) {
+        closeRangeAnalysisWindow();
+        return;
+    }
     // Two questions, not one: whether a log is loaded at all, and whether the
     // selected player put any hits in it. A player who never hit anything
     // leaves the header -- and with it the player picker -- in place, so the
@@ -885,7 +895,7 @@ function updatePageState() {
             if (el) el.hidden = !hasLog;
         });
 
-    ['statsGrid', 'marginCountsBox', 'chartsContainer', 'resetZoom', 'clearData', 'exportMenu']
+    ['statsGrid', 'marginCountsBox', 'chartsContainer', 'resetZoom', 'clearData', 'exportMenu', 'rangeAnalysisOpen']
         .forEach(id => {
             const el = document.getElementById(id);
             if (el) el.hidden = !hasData;
@@ -893,9 +903,10 @@ function updatePageState() {
 
     CHART_SECTIONS.forEach(entry => {
         const section = document.getElementById(entry.sectionId);
-        if (section) section.hidden = !hasData || !entry.visible;
+        if (section) section.hidden = !hasData || (!rangeMode && !entry.visible);
     });
     if (!hasData) setScatterSettingsOpen(false);
+    if (typeof syncRangeAnalysisUI === 'function') syncRangeAnalysisUI();
 }
 
 // The registry is also the page order: re-appending the sections in registry

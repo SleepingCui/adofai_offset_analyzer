@@ -12,9 +12,10 @@ function getRollingWindowSize() {
 
 // Rolling series -> chart points. Split out from the renderer so the window
 // slider can refresh the series in place instead of rebuilding the chart.
-function buildRollingPoints(rolling, useHitAxis) {
+function buildRollingPoints(rolling, useHitAxis, records) {
+    if (!records) records = getActiveRecords();
     const toPoints = values => values.reduce((points, value, index) => {
-        if (value !== null) points.push({ x: getChartX(globalOffsets[index], index, useHitAxis), y: value });
+        if (value !== null) points.push({ x: getChartX(records[index], index, useHitAxis), y: value });
         return points;
     }, []);
 
@@ -26,7 +27,8 @@ function buildRollingPoints(rolling, useHitAxis) {
 }
 
 function renderRollingChart() {
-    if (globalOffsets.length === 0) return;
+    const records = getActiveRecords();
+    if (records.length === 0) return;
 
     const filterContainer = document.getElementById('rollingFilterContainer');
     if (filterContainer) filterContainer.style.display = 'flex';
@@ -34,9 +36,9 @@ function renderRollingChart() {
     const unit = getUnit();
     const useHitAxis = isRollingHitAxis();
     const useTimeline = !useHitAxis && hasTimelineData();
-    const points = buildRollingPoints(computeRollingStats(globalOffsets, getRollingWindowSize()), useHitAxis);
+    const points = buildRollingPoints(computeRollingStats(records, getRollingWindowSize()), useHitAxis, records);
 
-    const drift = computeDriftStats(globalOffsets);
+    const drift = computeDriftStats(records);
     const statsEl = document.getElementById('rollingStats');
     if (statsEl) {
         const format = value => value === null ? '-' : `${value.toFixed(2)}${unit}`;
@@ -78,7 +80,7 @@ function renderRollingChart() {
     };
 
     if (document.getElementById('rollingBpmMarksCheckbox')?.checked === true) {
-        Object.assign(annotations, buildBpmChangeMarkers(globalOffsets, useHitAxis));
+        Object.assign(annotations, buildBpmChangeMarkers(records, useHitAxis));
     }
 
     if (rollingChart) rollingChart.destroy();

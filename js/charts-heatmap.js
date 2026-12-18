@@ -141,8 +141,12 @@ function buildHeatmapPoints(records, mode) {
 // cheapest estimate available before layout and keeps cells near square.
 function heatmapPlotAspect() {
     const canvas = document.getElementById('heatmapChart');
-    const width = canvas && canvas.clientWidth ? canvas.clientWidth : 1100;
-    const height = canvas && canvas.clientHeight ? canvas.clientHeight : 460;
+    // Measure the canvas's flex box rather than the canvas itself: before its
+    // first Chart.js render the absolute canvas still reports its intrinsic
+    // 300x150 size, which would make the first grid differ from later renders.
+    const box = canvas && canvas.parentElement;
+    const width = box && box.clientWidth ? box.clientWidth : 1100;
+    const height = box && box.clientHeight ? box.clientHeight : 460;
     const plotWidth = Math.max(200, width - 84);
     const plotHeight = Math.max(140, height - 72);
     return Math.min(1.2, Math.max(0.18, plotHeight / plotWidth));
