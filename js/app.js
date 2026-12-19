@@ -184,7 +184,7 @@ async function readLogFile(file) {
 
     if (fileName.endsWith('.crpl2')) {
         if (typeof Crpl2 === 'undefined') {
-            throw new Error('concrpl2.js library is not loaded!');
+            throw new Error('crpl2/concrpl2.js library is not loaded!');
         }
         const arrayBuffer = await file.arrayBuffer();
         const { json } = await Crpl2.toTimingshow(arrayBuffer, file.name);
