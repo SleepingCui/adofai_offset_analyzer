@@ -13,10 +13,13 @@
 //       any other name is a chart key (scatter, miss, rolling, heatmap, ...)
 //   &bg=transparent    drop the page and panel backgrounds (OBS overlays)
 //   &title=1           keep the page title
-//   &status=1          connection badge in the corner (off by default)
 //   &theme=dark|light  &lang=zh|en|kr
 //   &interval=100      render interval in ms, &window=10 rolling seconds
 //   &scale=125         zoom the page (percent; for a 1080p capture canvas)
+//
+// The connection badge in the corner shows up on its own only when something
+// is wrong (a failed attempt or a dropped stream); it stays out of the scene
+// while the stream is healthy so OBS never captures it.
 //
 // Without ?live=PORT the view connects to the default port on its own, so a
 // source URL can be as short as stream.html?charts=scatter.
@@ -62,7 +65,6 @@
     var wanted = parseCharts(params.get('charts'));
     var hasCharts = CHART_SECTIONS.some(function (entry) { return wanted.has(entry.key); });
     var theme = (params.get('theme') || '').toLowerCase();
-    var showStatus = params.get('status') === '1';
     var body = document.body;
 
     if (theme === 'dark' || theme === 'light') {
@@ -100,8 +102,24 @@
 
     var statusBadge = null;
 
+    // Loading the page starts in "connecting" on purpose; only a repeated
+    // attempt after a failure or after a live session has begun means the
+    // connection actually went wrong.
+    function statusIsUnexpected() {
+        if (liveState.status === 'error') return true;
+        if (liveState.status !== 'connecting') return false;
+        return Boolean(liveState.error) || liveState.session > 0 || liveState.hits > 0;
+    }
+
     function refreshStatus() {
         if (!statusBadge) {
+            return;
+        }
+        var visible = statusIsUnexpected();
+        statusBadge.hidden = !visible;
+        if (!visible) {
+            statusBadge.removeAttribute('data-state');
+            statusBadge.textContent = '';
             return;
         }
         var key = LIVE_STATUS_KEYS[liveState.status] || LIVE_STATUS_KEYS.idle;
@@ -165,9 +183,7 @@
         applyTuning();
         updatePageState();
 
-        if (showStatus) {
-            attachStatusBadge();
-        }
+        attachStatusBadge();
 
         // live.js already connects when ?live= is present; a stream view without
         // data is useless, so fall back to the default port.
@@ -190,7 +206,7 @@
         url.hash = '';
         url.search = '';
         var prefs = (typeof liveState !== 'undefined' && liveState.stream) || {
-            charts: 'overview', transparent: true, title: false, status: true, theme: 'auto', scale: 100
+            charts: 'overview', transparent: true, title: false, theme: 'auto', scale: 100
         };
         var port = (typeof liveState !== 'undefined' && liveState.port) ||
             (typeof LIVE_DEFAULT_PORT === 'number' ? LIVE_DEFAULT_PORT : 17832);
@@ -201,7 +217,6 @@
         query.set('charts', prefs.charts || 'none');
         if (prefs.transparent !== false) query.set('bg', 'transparent');
         if (prefs.title) query.set('title', '1');
-        if (prefs.status !== false) query.set('status', '1');
         if (prefs.theme && prefs.theme !== 'auto') query.set('theme', prefs.theme);
         if (prefs.scale && prefs.scale !== 100) query.set('scale', String(prefs.scale));
         query.set('live', String(port));

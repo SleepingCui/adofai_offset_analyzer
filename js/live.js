@@ -47,7 +47,6 @@ const LIVE_STREAM_DEFAULTS = {
     charts: LIVE_STREAM_DEFAULT_CHARTS,
     transparent: true,
     title: false,
-    status: true,
     theme: 'auto',
     scale: LIVE_STREAM_DEFAULT_SCALE
 };
@@ -229,7 +228,7 @@ function liveNormalizeStreamPrefs(raw) {
     const prefs = Object.assign({}, LIVE_STREAM_DEFAULTS);
     if (raw && typeof raw === 'object') {
         if (typeof raw.charts === 'string' && raw.charts.trim()) prefs.charts = raw.charts.trim();
-        ['transparent', 'title', 'status'].forEach(key => {
+        ['transparent', 'title'].forEach(key => {
             if (typeof raw[key] === 'boolean') prefs[key] = raw[key];
         });
         if (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto') prefs.theme = raw.theme;
@@ -390,8 +389,6 @@ function liveRefreshUi() {
     if (transparent) transparent.checked = prefs.transparent;
     const showTitle = liveEl('streamShowTitle');
     if (showTitle) showTitle.checked = prefs.title;
-    const showStatus = liveEl('streamShowStatus');
-    if (showStatus) showStatus.checked = prefs.status;
     const themeSelect = liveEl('streamTheme');
     if (themeSelect && themeSelect.value !== prefs.theme) themeSelect.value = prefs.theme;
     const scaleInput = liveEl('streamScaleInput');
@@ -1048,8 +1045,7 @@ function liveInit() {
 
     [
         ['streamTransparent', 'transparent'],
-        ['streamShowTitle', 'title'],
-        ['streamShowStatus', 'status']
+        ['streamShowTitle', 'title']
     ].forEach(pair => {
         const box = liveEl(pair[0]);
         if (!box) return;
