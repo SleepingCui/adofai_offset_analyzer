@@ -1,562 +1,890 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>tsmz2json</title>
-    <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
-    <style>
-        #output {
-            background: #f5f5f5;
-            padding: 15px;
-            border-radius: 5px;
-            margin-top: 20px;
-            white-space: pre-wrap;
-            max-height: 500px;
-            overflow-y: auto;
-        }
-        .hint {
-            color: #666;
-            font-size: 0.9em;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="TimingShow 日志转换工具。">
+    <title>日志转换 · ADOFAI Offset Analyzer</title>
+    <script>
+        // Match the analyzer's theme choice so both pages feel like one tool.
+        (function () {
+            var theme = 'dark';
+            try {
+                var stored = localStorage.getItem('adofai-theme');
+                if (stored === 'light' || stored === 'dark') {
+                    theme = stored;
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                    theme = 'light';
+                }
+            } catch (err) {
+                // Storage blocked: stay with the dark palette.
+            }
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js" defer></script>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <h1>tsmz2json</h1>
+<body class="convert2-page">
+    <div class="app-main">
+    <div class="container shell">
+        <header class="site-header">
+            <a class="brand" href="index.html" aria-label="ADOFAI Offset Analyzer 首页">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 15V9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+                        <path d="M9 18V6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                        <path d="M14 14V10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+                        <path d="M19 16V8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.45"/>
+                    </svg>
+                </span>
+                <span class="brand-name"><strong>Offset</strong> Analyzer</span>
+            </a>
+            <div class="header-tools">
+                <a class="back-link" href="index.html">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5"></path>
+                        <path d="m11 6-6 6 6 6"></path>
+                    </svg>
+                    <span>返回分析器</span>
+                </a>
+                <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+                    <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+                    </svg>
+                    <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
 
-    <p>
-        Drop a .tlog or .tlog.gz file here, or
-        <a href="#" id="selectLink">select a file</a>
-    </p>
-    <p class="hint">
-        The binary log is rewritten as a TimingShow JSON v11 log: one
-        <code>offsets_&lt;N&gt;</code> array per player, so co-op logs keep each
-        player's hits apart, with the per-hit angle / BPM / speed / pitch / floor
-        context and the floor's margin scale preserved when the source has it.
-    </p>
-    <input type="file" id="fileInput" accept=".tlog,.tlog.gz,.gz" style="display:none">
-    <div id="status"></div>
-    <pre id="output" style="display:none"></pre>
-    <button id="downloadBtn" style="display:none">Download JSON</button>
+        <main class="converter-main">
+            <h1 id="pageTitle">日志转换</h1>
+
+            <section class="converter-card" id="converterCard" aria-labelledby="converterTitle">
+                <div class="card-heading">
+                    <h2 id="converterTitle">选择日志</h2>
+                </div>
+
+                <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-controls="fileInput" aria-label="选择或拖入 TimingShow 日志文件">
+                    <div class="drop-icon" aria-hidden="true">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 16V4"></path>
+                            <path d="m7 9 5-5 5 5"></path>
+                            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path>
+                        </svg>
+                    </div>
+                    <p class="drop-title">拖入日志文件</p>
+                    <p class="drop-or">或 <span class="pick">选择文件</span></p>
+                    <div class="file-types" aria-hidden="true">
+                        <code>.tlog</code>
+                        <code>.tlog.gz</code>
+                        <code>.gz</code>
+                    </div>
+                </div>
+                <input type="file" id="fileInput" accept=".tlog,.tlog.gz,.gz" hidden>
+
+                <div class="status-line" id="statusLine" role="status" aria-live="polite" hidden>
+                    <span class="status-icon" aria-hidden="true"></span>
+                    <span id="statusText"></span>
+                </div>
+            </section>
+
+            <div class="error-panel" id="errorPanel" role="alert" hidden>
+                <span class="error-glyph" aria-hidden="true">!</span>
+                <div>
+                    <strong>没能转换这份文件</strong>
+                    <p id="errorMessage"></p>
+                </div>
+            </div>
+
+            <section class="result-panel" id="resultPanel" hidden aria-labelledby="resultTitle">
+                <div class="result-heading">
+                    <h2 id="resultTitle">转换结果</h2>
+                    <div class="result-file">
+                        <span class="result-filename" id="resultFileName"></span>
+                        <span class="result-filesize" id="resultFileSize"></span>
+                    </div>
+                </div>
+
+                <dl class="stats-grid">
+                    <div class="stat is-song">
+                        <dt>曲目</dt>
+                        <dd id="statSong">—</dd>
+                    </div>
+                    <div class="stat">
+                        <dt>击打记录</dt>
+                        <dd id="statHits">0</dd>
+                    </div>
+                    <div class="stat">
+                        <dt>玩家</dt>
+                        <dd id="statPlayers">1</dd>
+                    </div>
+                    <div class="stat">
+                        <dt>源格式</dt>
+                        <dd id="statVersion">—</dd>
+                    </div>
+                </dl>
+
+                <div class="truncated-notice" id="truncatedNotice" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 4 3.5 19h17L12 4Z"></path>
+                        <path d="M12 10v4"></path>
+                        <path d="M12 17h.01"></path>
+                    </svg>
+                    <span>源文件末尾不完整，可能仍在写入。已经保留能读出的记录，并在输出的 JSON 里标记了 <code>"truncated": true</code>。</span>
+                </div>
+
+                <div class="preview">
+                    <div class="preview-bar">
+                        <span class="preview-label"><span class="preview-dot" aria-hidden="true"></span>JSON 预览</span>
+                        <div class="preview-actions">
+                            <button class="btn btn-sm preview-btn preview-btn-quiet" id="copyBtn" type="button">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="8" y="8" width="11" height="11" rx="2"></rect>
+                                    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>
+                                </svg>
+                                <span id="copyLabel">复制</span>
+                            </button>
+                            <button class="btn preview-btn preview-btn-solid" id="downloadBtn" type="button">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 4v11"></path>
+                                    <path d="m7.5 10.5 4.5 4.5 4.5-4.5"></path>
+                                    <path d="M4 19h16"></path>
+                                </svg>
+                                <span>下载 JSON</span>
+                            </button>
+                        </div>
+                    </div>
+                    <pre class="json-view" id="output" tabindex="0" aria-label="转换后的 JSON 预览"></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+    </div>
 
     <script>
-    // Thrown when a record runs past the end of the buffer: the file was still
-    // being written. The readers below catch it and hand back the records that
-    // did make it to disk, because half a run still converts to something
-    // readable.
-    const TRUNCATED = Symbol('log-truncated');
+    (function () {
+        'use strict';
 
-    function readString(view, offset) {
-        let length = 0;
-        let shift = 0;
+        // ------------------------------------------------------------------
+        // Binary readers. Kept self-contained so this page also works from
+        // file:// without a build step or a local server.
+        // ------------------------------------------------------------------
 
-        do {
-            const b = view[offset++];
-            length |= (b & 0x7F) << shift;
-            shift += 7;
-        } while (view[offset - 1] & 0x80);
+        // Thrown when a record runs past the end of the buffer: the file was
+        // still being written. The readers catch it and hand back the records
+        // that did make it to disk, because half a run still converts to
+        // something readable.
+        const TRUNCATED = Symbol('log-truncated');
 
-        const str = new TextDecoder().decode(
-            new Uint8Array(view.buffer, view.byteOffset + offset, length)
-        );
-        return { str, newOffset: offset + length };
-    }
+        function readString(view, offset) {
+            let length = 0;
+            let shift = 0;
 
-    function bitsToDouble(bits) {
-        const buffer = new ArrayBuffer(8);
-        const view = new DataView(buffer);
-        view.setBigInt64(0, bits, true);
-        return view.getFloat64(0, true);
-    }
+            do {
+                const b = view[offset++];
+                length |= (b & 0x7F) << shift;
+                shift += 7;
+            } while (view[offset - 1] & 0x80);
 
-    //v1 (1.8.2-)
-    function parseV1(view, offset) {
-        const dv = new DataView(view.buffer, view.byteOffset);
-        const tuples = [];
-
-        while (offset + 12 <= view.byteLength) {
-            const timing = dv.getFloat64(offset, true);
-            const marginCode = dv.getInt32(offset + 8, true);
-            tuples.push([Math.round(timing * 10000) / 10000, marginCode]);
-            offset += 12;
+            const str = new TextDecoder().decode(
+                new Uint8Array(view.buffer, view.byteOffset + offset, length)
+            );
+            return { str, newOffset: offset + length };
         }
 
-        // Fixed-width records, so leftovers mean the last one was mid-write.
-        return { tuples, truncated: offset !== view.byteLength };
-    }
+        function bitsToDouble(bits) {
+            const buffer = new ArrayBuffer(8);
+            const view = new DataView(buffer);
+            view.setBigInt64(0, bits, true);
+            return view.getFloat64(0, true);
+        }
 
-    //v2 (1.9.0+)
-    function parseV2(view, offset) {
-        const dv = new DataView(view.buffer, view.byteOffset);
-        const tuples = [];
-        let prevTimingBits = 0n;
+        // v1 (1.8.2-)
+        function parseV1(view, offset) {
+            const dv = new DataView(view.buffer, view.byteOffset);
+            const tuples = [];
 
-        const readVarInt = () => {
-            let result = 0;
-            let shift = 0;
-            let bytesRead = 0;
-            let byte;
-            do {
-                if (offset >= view.byteLength) throw TRUNCATED;
-                byte = view[offset++];
-                result += (byte & 0x7F) * Math.pow(2, shift);
-                shift += 7;
-                bytesRead++;
-                if (bytesRead > 5) throw new Error('VarInt exceeds maximum 5 bytes');
-            } while (byte & 0x80);
-            return (result >>> 1) ^ -(result & 1);
-        };
-
-        try {
-            while (offset < view.byteLength) {
-                if (offset + 8 > view.byteLength) throw TRUNCATED;
-                const xorBits = dv.getBigInt64(offset, true);
-                offset += 8;
-
-                const actualBits = xorBits ^ prevTimingBits;
-                prevTimingBits = actualBits;
-                const timing = bitsToDouble(actualBits);
-                const marginCode = readVarInt();
+            while (offset + 12 <= view.byteLength) {
+                const timing = dv.getFloat64(offset, true);
+                const marginCode = dv.getInt32(offset + 8, true);
                 tuples.push([Math.round(timing * 10000) / 10000, marginCode]);
+                offset += 12;
             }
-        } catch (err) {
-            if (err !== TRUNCATED) throw err;
-            return { tuples, truncated: true };
+
+            // Fixed-width records, so leftovers mean the last one was mid-write.
+            return { tuples, truncated: offset !== view.byteLength };
         }
-        return { tuples, truncated: false };
-    }
 
-    // Records of a v5+ stream, grouped by player. The XOR chains run across the
-    // whole file, including across players -- they are the writer's history of
-    // the previous record, not a per-player one. v9 appends four float32 fields
-    // and a floor-id varint after isXPerfect, v11 a margin-scale float32 after
-    // the floor id, and v12 replaces the per-hit BPM with a TBPM/CBPM pair after
-    // it; every field has to be consumed even when the converted log would not
-    // use it, or each following record misaligns.
-    function parseBinaryRecords(view, offset, options) {
-        const compactXor = options.compactXor;
-        const hasPlayerId = options.hasPlayerId;
-        const hasHitContext = options.hasHitContext;
-        const hasMarginScale = options.hasMarginScale;
-        const hasTempoPair = options.hasTempoPair;
-        const dv = new DataView(view.buffer, view.byteOffset);
-        const streams = [];
-        let prevTimeBits = 0n;
-        let prevValueBits = 0n;
+        // v2 (1.9.0+)
+        function parseV2(view, offset) {
+            const dv = new DataView(view.buffer, view.byteOffset);
+            const tuples = [];
+            let prevTimingBits = 0n;
 
-        const readByte = () => {
-            if (offset >= view.byteLength) throw TRUNCATED;
-            return view[offset++];
-        };
+            const readVarInt = () => {
+                let result = 0;
+                let shift = 0;
+                let bytesRead = 0;
+                let byte;
+                do {
+                    if (offset >= view.byteLength) throw TRUNCATED;
+                    byte = view[offset++];
+                    result += (byte & 0x7F) * Math.pow(2, shift);
+                    shift += 7;
+                    bytesRead++;
+                    if (bytesRead > 5) throw new Error('VarInt exceeds maximum 5 bytes');
+                } while (byte & 0x80);
+                return (result >>> 1) ^ -(result & 1);
+            };
 
-        const readFloat32 = () => {
-            if (offset + 4 > view.byteLength) throw TRUNCATED;
-            const value = dv.getFloat32(offset, true);
-            offset += 4;
-            return value;
-        };
+            try {
+                while (offset < view.byteLength) {
+                    if (offset + 8 > view.byteLength) throw TRUNCATED;
+                    const xorBits = dv.getBigInt64(offset, true);
+                    offset += 8;
 
-        const readZigZagVarInt = () => {
-            let result = 0;
-            let shift = 0;
-            let byte;
-            let count = 0;
-            do {
-                byte = readByte();
-                result += (byte & 0x7F) * Math.pow(2, shift);
-                shift += 7;
-                count++;
-                if (count > 5) throw new Error('VarInt exceeds maximum 5 bytes');
-            } while (byte & 0x80);
-            return (result >>> 1) ^ -(result & 1);
-        };
+                    const actualBits = xorBits ^ prevTimingBits;
+                    prevTimingBits = actualBits;
+                    const timing = bitsToDouble(actualBits);
+                    const marginCode = readVarInt();
+                    tuples.push([Math.round(timing * 10000) / 10000, marginCode]);
+                }
+            } catch (err) {
+                if (err !== TRUNCATED) throw err;
+                return { tuples, truncated: true };
+            }
+            return { tuples, truncated: false };
+        }
 
-        const readXorBits = (previousBits) => {
-            if (!compactXor) {
-                if (offset + 8 > view.byteLength) throw TRUNCATED;
-                const xorBits = dv.getBigInt64(offset, true);
-                offset += 8;
+        // Records of a v5+ stream, grouped by player. The XOR chains run across
+        // the whole file, including across players -- they are the writer's
+        // history of the previous record, not a per-player one. v9 appends four
+        // float32 fields and a floor-id varint after isXPerfect, v11 a
+        // margin-scale float32 after the floor id, and v12 replaces the per-hit
+        // BPM with a TBPM/CBPM pair after it; every field has to be consumed
+        // even when the converted log would not use it, or each following
+        // record misaligns.
+        function parseBinaryRecords(view, offset, options) {
+            const compactXor = options.compactXor;
+            const hasPlayerId = options.hasPlayerId;
+            const hasHitContext = options.hasHitContext;
+            const hasMarginScale = options.hasMarginScale;
+            const hasTempoPair = options.hasTempoPair;
+            const dv = new DataView(view.buffer, view.byteOffset);
+            const streams = [];
+            let prevTimeBits = 0n;
+            let prevValueBits = 0n;
+
+            const readByte = () => {
+                if (offset >= view.byteLength) throw TRUNCATED;
+                return view[offset++];
+            };
+
+            const readFloat32 = () => {
+                if (offset + 4 > view.byteLength) throw TRUNCATED;
+                const value = dv.getFloat32(offset, true);
+                offset += 4;
+                return value;
+            };
+
+            const readZigZagVarInt = () => {
+                let result = 0;
+                let shift = 0;
+                let byte;
+                let count = 0;
+                do {
+                    byte = readByte();
+                    result += (byte & 0x7F) * Math.pow(2, shift);
+                    shift += 7;
+                    count++;
+                    if (count > 5) throw new Error('VarInt exceeds maximum 5 bytes');
+                } while (byte & 0x80);
+                return (result >>> 1) ^ -(result & 1);
+            };
+
+            const readXorBits = (previousBits) => {
+                if (!compactXor) {
+                    if (offset + 8 > view.byteLength) throw TRUNCATED;
+                    const xorBits = dv.getBigInt64(offset, true);
+                    offset += 8;
+                    return xorBits ^ previousBits;
+                }
+
+                const control = readByte();
+                if (control === 0) return previousBits;
+                if ((control & 0x80) === 0) throw new Error('Invalid compact double control byte');
+
+                const leadingBytes = (control >>> 4) & 0x07;
+                const significantBytes = control & 0x0F;
+                if (significantBytes < 1 || significantBytes > 8 || leadingBytes + significantBytes > 8)
+                    throw new Error('Invalid compact double byte range');
+
+                const trailingBytes = 8 - leadingBytes - significantBytes;
+                let xorBits = 0n;
+                for (let i = 0; i < significantBytes; i++) {
+                    xorBits |= BigInt(readByte()) << BigInt(8 * (trailingBytes + i));
+                }
                 return xorBits ^ previousBits;
+            };
+
+            const streamFor = (playerId) => {
+                while (streams.length <= playerId) streams.push([]);
+                return streams[playerId];
+            };
+
+            try {
+                while (offset < view.byteLength) {
+                    const playerId = hasPlayerId ? readByte() : 0;
+                    const timeBits = readXorBits(prevTimeBits);
+                    prevTimeBits = timeBits;
+                    const valueBits = readXorBits(prevValueBits);
+                    prevValueBits = valueBits;
+
+                    const timeMs = bitsToDouble(timeBits);
+                    const value = bitsToDouble(valueBits);
+                    const rawMarginCode = readZigZagVarInt();
+                    const judgeCode = readZigZagVarInt();
+                    const isXP = readByte() !== 0;
+
+                    // v9 tail: angleDeg, hitBpm, hitSpeed, hitPitch (float32 each)
+                    // and floorId (varint). Older sources have none, and v12 folds
+                    // the BPM into the header so its tail starts at speed and ends
+                    // with the TBPM/CBPM pair.
+                    const angleDeg = hasHitContext ? readFloat32() : NaN;
+                    let hitBpm = NaN;
+                    let hitSpeed = NaN;
+                    let hitPitch = NaN;
+                    let floorId = -1;
+                    let marginScale = NaN;
+                    let tbpm = NaN;
+                    let cbpm = NaN;
+
+                    if (hasHitContext) {
+                        if (hasTempoPair) {
+                            hitSpeed = readFloat32();
+                            hitPitch = readFloat32();
+                            floorId = readZigZagVarInt();
+                            marginScale = readFloat32();
+                            tbpm = readFloat32();
+                            cbpm = readFloat32();
+                        } else {
+                            hitBpm = readFloat32();
+                            hitSpeed = readFloat32();
+                            hitPitch = readFloat32();
+                            floorId = readZigZagVarInt();
+                            // v11 tail: the floor's judgment-window multiplier.
+                            marginScale = hasMarginScale ? readFloat32() : NaN;
+                        }
+                    }
+
+                    // Fixed columns per player, in the JSON order. A v12 source
+                    // writes the twelve-column form the current writer uses:
+                    // [timeMs, value, rawMarginCode, judgeCode, isXPerfect,
+                    //  angleDeg, hitSpeed, hitPitch, floorId, marginScale, tbpm,
+                    //  cbpm]. An older source keeps its eleven columns with the
+                    // per-hit BPM in place. JSON.stringify turns NaN into null,
+                    // which is how the writer spells unknown context.
+                    streamFor(playerId).push(hasTempoPair
+                        ? [
+                            Math.round(timeMs * 1000) / 1000,
+                            value,
+                            rawMarginCode,
+                            judgeCode,
+                            isXP ? 1 : 0,
+                            angleDeg,
+                            hitSpeed,
+                            hitPitch,
+                            floorId,
+                            marginScale,
+                            tbpm,
+                            cbpm
+                        ]
+                        : [
+                            Math.round(timeMs * 1000) / 1000,
+                            value,
+                            rawMarginCode,
+                            judgeCode,
+                            isXP ? 1 : 0,
+                            angleDeg,
+                            hitBpm,
+                            hitSpeed,
+                            hitPitch,
+                            floorId,
+                            marginScale
+                        ]);
+                }
+            } catch (err) {
+                if (err !== TRUNCATED) throw err;
+                return { streams, truncated: true };
+            }
+            return { streams, truncated: false };
+        }
+
+        const HIT_MARGIN_VERSIONS = { 1: 'Legacy', 2: 'Game34' };
+
+        function parseData(decompressed) {
+            const view = new Uint8Array(decompressed);
+            const dv = new DataView(decompressed.buffer, decompressed.byteOffset);
+            let offset = 0;
+
+            const magic = new TextDecoder().decode(view.slice(offset, offset + 4));
+            if (magic !== 'TSMZ') {
+                throw new Error('Invalid file format: ' + magic);
+            }
+            offset += 4;
+
+            const version = view[offset++];
+            const timestamp = dv.getBigInt64(offset, true);
+            offset += 8;
+            const { str: songName, newOffset: o1 } = readString(view, offset);
+            const { str: levelPath, newOffset: o2 } = readString(view, o1);
+            offset = o2;
+            let bpm = null, speed = null, pitch = null, isAngle = false;
+            if (version >= 4) {
+                bpm = dv.getFloat64(offset, true); offset += 8;
+                speed = dv.getFloat64(offset, true); offset += 8;
+                pitch = dv.getFloat64(offset, true); offset += 8;
+                isAngle = view[offset++] === 1;
+            } else if (version === 3) {
+                isAngle = view[offset++] === 1;
             }
 
-            const control = readByte();
-            if (control === 0) return previousBits;
-            if ((control & 0x80) === 0) throw new Error('Invalid compact double control byte');
+            let hitMarginVersion = 'Unknown';
+            let judgeCodeVersion = 1;
+            let difficulty = -1;
+            let playerCount = 1;
+            let players = [];
+            let truncated = false;
 
-            const leadingBytes = (control >>> 4) & 0x07;
-            const significantBytes = control & 0x0F;
-            if (significantBytes < 1 || significantBytes > 8 || leadingBytes + significantBytes > 8)
-                throw new Error('Invalid compact double byte range');
+            if (version >= 5) {
+                if (offset + 2 > view.byteLength) throw new Error('Missing v5 format metadata');
+                hitMarginVersion = HIT_MARGIN_VERSIONS[view[offset++]] ?? 'Unknown';
+                judgeCodeVersion = view[offset++];
 
-            const trailingBytes = 8 - leadingBytes - significantBytes;
-            let xorBits = 0n;
-            for (let i = 0; i < significantBytes; i++) {
-                xorBits |= BigInt(readByte()) << BigInt(8 * (trailingBytes + i));
+                // v8 counts the players in the header and names the player at the
+                // start of every record; v5..v7 are single-player and do neither.
+                // v9 appends the per-hit context and v11 the margin scale, so the
+                // record reader has to know to consume them.
+                let declaredPlayers = 1;
+                if (version >= 8) {
+                    const declared = view[offset++];
+                    declaredPlayers = declared > 0 ? declared : 1;
+                }
+
+                // v10 names the difficulty the session ran on (255 = unknown).
+                if (version >= 10) {
+                    if (offset >= view.byteLength) throw new Error('Missing v10 format metadata');
+                    const stored = view[offset++];
+                    difficulty = stored <= 2 ? stored : -1;
+                }
+
+                const records = parseBinaryRecords(view, offset, {
+                    compactXor: version >= 7,
+                    hasPlayerId: version >= 8,
+                    hasHitContext: version >= 9,
+                    hasMarginScale: version >= 11,
+                    hasTempoPair: version >= 12
+                });
+                truncated = records.truncated;
+
+                // The header's count wins: a player who logged no hits still keeps
+                // their own (empty) array, so the numbering matches the game.
+                playerCount = Math.max(declaredPlayers, records.streams.length, 1);
+                for (let id = 0; id < playerCount; id++) {
+                    players.push(records.streams[id] || []);
+                }
+            } else if (version === 1) {
+                const records = parseV1(view, offset);
+                truncated = records.truncated;
+                // No song time and no judge code in these logs: the first column is
+                // the offset itself, and the margin code is all the judgment there
+                // is. Song time is written as null (which v8 allows) and the judge
+                // column is left null so readers fall back to the margin code. The
+                // five hit-context columns are unknown, hence null / -1.
+                players = [records.tuples.map(tuple => [null, tuple[0], tuple[1], null, 0, null, null, null, null, -1, null])];
+            } else if (version >= 2 && version < 5) {
+                const records = parseV2(view, offset);
+                truncated = records.truncated;
+                players = [records.tuples.map(tuple => [null, tuple[0], tuple[1], null, 0, null, null, null, null, -1, null])];
+            } else {
+                throw new Error(`Unsupported version: ${version}`);
             }
-            return xorBits ^ previousBits;
-        };
 
-        const streamFor = (playerId) => {
-            while (streams.length <= playerId) streams.push([]);
-            return streams[playerId];
-        };
+            return {
+                songName: songName || '',
+                levelPath: levelPath || '',
+                timestamp: Number(timestamp),
+                bpm: bpm,
+                speed: speed,
+                pitch: pitch,
+                isAngle: isAngle,
 
-        try {
-            while (offset < view.byteLength) {
-                const playerId = hasPlayerId ? readByte() : 0;
-                const timeBits = readXorBits(prevTimeBits);
-                prevTimeBits = timeBits;
-                const valueBits = readXorBits(prevValueBits);
-                prevValueBits = valueBits;
+                sourceVersion: version,
+                hitMarginVersion: hitMarginVersion,
+                judgeCodeVersion: judgeCodeVersion,
+                difficulty: difficulty,
+                playerCount: playerCount,
+                truncated: truncated,
+                offsets: players
+            };
+        }
 
-                const timeMs = bitsToDouble(timeBits);
-                const value = bitsToDouble(valueBits);
-                const rawMarginCode = readZigZagVarInt();
-                const judgeCode = readZigZagVarInt();
-                const isXP = readByte() !== 0;
+        // Unwraps the gzip layer, and says whether the stream it came from was
+        // finished. A log still being written ends in a half-flushed deflate
+        // block, which pako's one-shot ungzip answers with `undefined` rather
+        // than an error; the streaming inflator keeps what it did decode, so a
+        // run in progress is still convertible.
+        function gunzipLog(bytes) {
+            const oneShot = pako.ungzip(bytes);
+            if (oneShot) return { bytes: oneShot, truncated: false };
 
-                // v9 tail: angleDeg, hitBpm, hitSpeed, hitPitch (float32 each)
-                // and floorId (varint). Older sources have none, and v12 folds
-                // the BPM into the header so its tail starts at speed and ends
-                // with the TBPM/CBPM pair.
-                const angleDeg = hasHitContext ? readFloat32() : NaN;
-                let hitBpm = NaN;
-                let hitSpeed = NaN;
-                let hitPitch = NaN;
-                let floorId = -1;
-                let marginScale = NaN;
-                let tbpm = NaN;
-                let cbpm = NaN;
+            const inflator = new pako.Inflate();
+            inflator.push(bytes, true);
 
-                if (hasHitContext) {
-                    if (hasTempoPair) {
-                        hitSpeed = readFloat32();
-                        hitPitch = readFloat32();
-                        floorId = readZigZagVarInt();
-                        marginScale = readFloat32();
-                        tbpm = readFloat32();
-                        cbpm = readFloat32();
-                    } else {
-                        hitBpm = readFloat32();
-                        hitSpeed = readFloat32();
-                        hitPitch = readFloat32();
-                        floorId = readZigZagVarInt();
-                        // v11 tail: the floor's judgment-window multiplier.
-                        marginScale = hasMarginScale ? readFloat32() : NaN;
+            // pako only hands an output buffer over as a chunk once it is full.
+            // The rest is still sitting in the inflator's own output buffer.
+            const pieces = (inflator.chunks || []).slice();
+            const buffer = inflator.strm;
+            if (buffer && buffer.next_out > 0) pieces.push(buffer.output.subarray(0, buffer.next_out));
+
+            const total = pieces.reduce((sum, piece) => sum + piece.length, 0);
+            if (total === 0) {
+                throw new Error(inflator.err ? String(inflator.err) : 'gzip stream is incomplete');
+            }
+
+            const inflated = new Uint8Array(total);
+            let at = 0;
+            pieces.forEach(piece => { inflated.set(piece, at); at += piece.length; });
+            return { bytes: inflated, truncated: true };
+        }
+
+        // The converted file is a TimingShow JSON v11 log.
+        const JSON_FORMAT_VERSION = 11;
+
+        function toJsonLog(result) {
+            const log = {
+                songName: result.songName,
+                levelPath: result.levelPath,
+                timestamp: result.timestamp,
+                bpm: result.bpm,
+                speed: result.speed,
+                pitch: result.pitch,
+                isAngle: result.isAngle,
+                formatVersion: JSON_FORMAT_VERSION,
+                hitMarginVersion: result.hitMarginVersion,
+                judgeCodeVersion: result.judgeCodeVersion,
+                difficulty: result.difficulty
+            };
+
+            // One array per player, keyed 1-based as the JSON writer does it.
+            result.offsets.forEach((tupleList, id) => {
+                log[`offsets_${id + 1}`] = tupleList;
+            });
+
+            // Only present when the source really was cut short.
+            if (result.truncated) log.truncated = true;
+            return log;
+        }
+
+        // ------------------------------------------------------------------
+        // Page wiring
+        // ------------------------------------------------------------------
+
+        const converterCard = document.getElementById('converterCard');
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const statusLine = document.getElementById('statusLine');
+        const statusText = document.getElementById('statusText');
+        const errorPanel = document.getElementById('errorPanel');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultPanel = document.getElementById('resultPanel');
+        const resultFileName = document.getElementById('resultFileName');
+        const resultFileSize = document.getElementById('resultFileSize');
+        const statSong = document.getElementById('statSong');
+        const statHits = document.getElementById('statHits');
+        const statPlayers = document.getElementById('statPlayers');
+        const statVersion = document.getElementById('statVersion');
+        const truncatedNotice = document.getElementById('truncatedNotice');
+        const output = document.getElementById('output');
+        const copyBtn = document.getElementById('copyBtn');
+        const copyLabel = document.getElementById('copyLabel');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const themeToggle = document.getElementById('themeToggle');
+
+        let currentJson = null;
+        let currentFileName = 'timingshow.json';
+        let activeRun = 0;
+        let copyFeedbackTimer = 0;
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function formatCount(count) {
+            return Number(count).toLocaleString('zh-CN');
+        }
+
+        function outputNameFor(name) {
+            const base = name.replace(/(?:\.tlog)?\.gz$|\.tlog$/i, '');
+            return (base || 'timingshow') + '.json';
+        }
+
+        function setStatus(kind, text) {
+            if (!text) {
+                statusLine.hidden = true;
+                statusLine.className = 'status-line';
+                statusText.textContent = '';
+                return;
+            }
+            statusLine.className = 'status-line is-' + kind;
+            statusText.textContent = text;
+            statusLine.hidden = false;
+        }
+
+        function setBusy(busy) {
+            converterCard.classList.toggle('is-busy', busy);
+            if (busy) converterCard.setAttribute('aria-busy', 'true');
+            else converterCard.removeAttribute('aria-busy');
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorPanel.hidden = false;
+        }
+
+        function resetCopyButton() {
+            clearTimeout(copyFeedbackTimer);
+            copyLabel.textContent = '复制';
+            copyBtn.classList.remove('is-done');
+        }
+
+        function clearResult() {
+            currentJson = null;
+            resultPanel.hidden = true;
+            output.textContent = '';
+            resultFileName.textContent = '';
+            resultFileSize.textContent = '';
+            resetCopyButton();
+        }
+
+        async function handleFile(file) {
+            const run = ++activeRun;
+            const isCurrent = () => run === activeRun;
+
+            errorPanel.hidden = true;
+            clearResult();
+            setBusy(true);
+            setStatus('busy', `正在读取 ${file.name}…`);
+
+            try {
+                if (typeof file.arrayBuffer !== 'function') {
+                    throw new Error('请选择一个日志文件，而不是文件夹。');
+                }
+                if (file.size === 0) {
+                    throw new Error('这个文件是空的，没有可转换的击打记录。');
+                }
+
+                const arrayBuffer = await file.arrayBuffer();
+                if (!isCurrent()) return;
+
+                let fileData = new Uint8Array(arrayBuffer);
+                let truncated = false;
+                const isGzip = file.name.toLowerCase().endsWith('.gz') ||
+                    (fileData.length > 2 && fileData[0] === 0x1F && fileData[1] === 0x8B);
+
+                if (isGzip) {
+                    if (typeof pako === 'undefined') {
+                        throw new Error('解压组件还没有加载。请检查网络连接后刷新页面，再试一次。');
+                    }
+                    setStatus('busy', '正在解压 gzip…');
+                    try {
+                        const unwrapped = gunzipLog(fileData);
+                        fileData = unwrapped.bytes;
+                        truncated = unwrapped.truncated;
+                    } catch (err) {
+                        throw new Error('无法解压这份 gzip 日志：' + err.message);
                     }
                 }
 
-                // Fixed columns per player, in the JSON order. A v12 source
-                // writes the twelve-column form the current writer uses:
-                // [timeMs, value, rawMarginCode, judgeCode, isXPerfect,
-                //  angleDeg, hitSpeed, hitPitch, floorId, marginScale, tbpm,
-                //  cbpm]. An older source keeps its eleven columns with the
-                // per-hit BPM in place. JSON.stringify turns NaN into null,
-                // which is how the writer spells unknown context.
-                streamFor(playerId).push(hasTempoPair
-                    ? [
-                        Math.round(timeMs * 1000) / 1000,
-                        value,
-                        rawMarginCode,
-                        judgeCode,
-                        isXP ? 1 : 0,
-                        angleDeg,
-                        hitSpeed,
-                        hitPitch,
-                        floorId,
-                        marginScale,
-                        tbpm,
-                        cbpm
-                    ]
-                    : [
-                        Math.round(timeMs * 1000) / 1000,
-                        value,
-                        rawMarginCode,
-                        judgeCode,
-                        isXP ? 1 : 0,
-                        angleDeg,
-                        hitBpm,
-                        hitSpeed,
-                        hitPitch,
-                        floorId,
-                        marginScale
-                    ]);
+                if (!isCurrent()) return;
+
+                setStatus('busy', '正在解析二进制记录…');
+                // Let the status paint before a large parse occupies the main thread.
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                if (!isCurrent()) return;
+
+                const result = parseData(fileData);
+                // A truncated source stays truncated through the conversion.
+                result.truncated = result.truncated || truncated;
+
+                const recordCount = result.offsets.reduce((sum, tuples) => sum + tuples.length, 0);
+                const jsonString = JSON.stringify(toJsonLog(result), null, 2);
+                if (!isCurrent()) return;
+
+                currentJson = jsonString;
+                currentFileName = outputNameFor(file.name);
+                output.textContent = jsonString;
+
+                resultFileName.textContent = currentFileName;
+                resultFileSize.textContent = formatBytes(new Blob([jsonString]).size);
+                statSong.textContent = result.songName || '未命名曲目';
+                statSong.title = result.songName || '';
+                statHits.textContent = formatCount(recordCount);
+                statPlayers.textContent = String(result.playerCount);
+                statVersion.textContent = 'v' + result.sourceVersion;
+                truncatedNotice.hidden = !result.truncated;
+
+                resetCopyButton();
+                setBusy(false);
+                setStatus('success', `转换完成 · ${formatCount(recordCount)} 条记录`);
+                resultPanel.hidden = false;
+
+                const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                resultPanel.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+            } catch (err) {
+                if (!isCurrent()) return;
+                setBusy(false);
+                setStatus('', '');
+                showError(err && err.message ? err.message : String(err));
             }
-        } catch (err) {
-            if (err !== TRUNCATED) throw err;
-            return { streams, truncated: true };
-        }
-        return { streams, truncated: false };
-    }
-
-    const HIT_MARGIN_VERSIONS = { 1: 'Legacy', 2: 'Game34' };
-
-    function parseData(decompressed) {
-        const view = new Uint8Array(decompressed);
-        const dv = new DataView(decompressed.buffer, decompressed.byteOffset);
-        let offset = 0;
-
-        const magic = new TextDecoder().decode(view.slice(offset, offset + 4));
-        if (magic !== 'TSMZ') {
-            throw new Error('Invalid file format: ' + magic);
-        }
-        offset += 4;
-
-        const version = view[offset++];
-        const timestamp = dv.getBigInt64(offset, true);
-        offset += 8;
-        const { str: songName, newOffset: o1 } = readString(view, offset);
-        const { str: levelPath, newOffset: o2 } = readString(view, o1);
-        offset = o2;
-        let bpm = null, speed = null, pitch = null, isAngle = false;
-        if (version >= 4) {
-            bpm = dv.getFloat64(offset, true); offset += 8;
-            speed = dv.getFloat64(offset, true); offset += 8;
-            pitch = dv.getFloat64(offset, true); offset += 8;
-            isAngle = view[offset++] === 1;
-        } else if (version === 3) {
-            isAngle = view[offset++] === 1;
         }
 
-        let hitMarginVersion = 'Unknown';
-        let judgeCodeVersion = 1;
-        let difficulty = -1;
-        let playerCount = 1;
-        let players = [];
-        let truncated = false;
+        function openPicker() {
+            fileInput.value = '';
+            fileInput.click();
+        }
 
-        if (version >= 5) {
-            if (offset + 2 > view.byteLength) throw new Error('Missing v5 format metadata');
-            hitMarginVersion = HIT_MARGIN_VERSIONS[view[offset++]] ?? 'Unknown';
-            judgeCodeVersion = view[offset++];
+        dropzone.addEventListener('click', openPicker);
 
-            // v8 counts the players in the header and names the player at the
-            // start of every record; v5..v7 are single-player and do neither.
-            // v9 appends the per-hit context and v11 the margin scale, so the
-            // record reader has to know to consume them.
-            let declaredPlayers = 1;
-            if (version >= 8) {
-                const declared = view[offset++];
-                declaredPlayers = declared > 0 ? declared : 1;
+        dropzone.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openPicker();
             }
-
-            // v10 names the difficulty the session ran on (255 = unknown).
-            if (version >= 10) {
-                if (offset >= view.byteLength) throw new Error('Missing v10 format metadata');
-                const stored = view[offset++];
-                difficulty = stored <= 2 ? stored : -1;
-            }
-
-            const records = parseBinaryRecords(view, offset, {
-                compactXor: version >= 7,
-                hasPlayerId: version >= 8,
-                hasHitContext: version >= 9,
-                hasMarginScale: version >= 11,
-                hasTempoPair: version >= 12
-            });
-            truncated = records.truncated;
-
-            // The header's count wins: a player who logged no hits still keeps
-            // their own (empty) array, so the numbering matches the game.
-            playerCount = Math.max(declaredPlayers, records.streams.length, 1);
-            for (let id = 0; id < playerCount; id++) {
-                players.push(records.streams[id] || []);
-            }
-        } else if (version === 1) {
-            const records = parseV1(view, offset);
-            truncated = records.truncated;
-            // No song time and no judge code in these logs: the first column is
-            // the offset itself, and the margin code is all the judgment there
-            // is. Song time is written as null (which v8 allows) and the judge
-            // column is left null so readers fall back to the margin code. The
-            // five hit-context columns are unknown, hence null / -1.
-            players = [records.tuples.map(tuple => [null, tuple[0], tuple[1], null, 0, null, null, null, null, -1, null])];
-        } else if (version >= 2 && version < 5) {
-            const records = parseV2(view, offset);
-            truncated = records.truncated;
-            players = [records.tuples.map(tuple => [null, tuple[0], tuple[1], null, 0, null, null, null, null, -1, null])];
-        } else {
-            throw new Error(`Unsupported version: ${version}`);
-        }
-
-        return {
-            songName: songName || '',
-            levelPath: levelPath || '',
-            timestamp: Number(timestamp),
-            bpm: bpm,
-            speed: speed,
-            pitch: pitch,
-            isAngle: isAngle,
-
-            sourceVersion: version,
-            hitMarginVersion: hitMarginVersion,
-            judgeCodeVersion: judgeCodeVersion,
-            difficulty: difficulty,
-            playerCount: playerCount,
-            truncated: truncated,
-            offsets: players
-        };
-    }
-
-    // Unwraps the gzip layer, and says whether the stream it came from was
-    // finished. A log still being written ends in a half-flushed deflate block,
-    // which pako's one-shot ungzip answers with `undefined` rather than an
-    // error; the streaming inflator keeps what it did decode, so a run in
-    // progress is still convertible.
-    function gunzipLog(bytes) {
-        const oneShot = pako.ungzip(bytes);
-        if (oneShot) return { bytes: oneShot, truncated: false };
-
-        const inflator = new pako.Inflate();
-        inflator.push(bytes, true);
-
-        // pako only hands an output buffer over as a chunk once it is full. The
-        // rest -- everything written since the last full buffer -- is handed
-        // over when the stream *ends*, which is the part that never arrived; it
-        // is still sitting in the inflator's own output buffer.
-        const pieces = (inflator.chunks || []).slice();
-        const buffer = inflator.strm;
-        if (buffer && buffer.next_out > 0) pieces.push(buffer.output.subarray(0, buffer.next_out));
-
-        const total = pieces.reduce((sum, piece) => sum + piece.length, 0);
-        if (total === 0) {
-            throw new Error(inflator.err ? String(inflator.err) : 'gzip stream is incomplete');
-        }
-
-        const inflated = new Uint8Array(total);
-        let at = 0;
-        pieces.forEach(piece => { inflated.set(piece, at); at += piece.length; });
-        return { bytes: inflated, truncated: true };
-    }
-
-    // The converted file is a TimingShow JSON v11 log: the version the writer
-    // currently emits, whatever the binary it came from was called. Fields an
-    // old source cannot have (difficulty, margin scale) are written as the
-    // values the writer uses for "unknown" -- -1 and null.
-    const JSON_FORMAT_VERSION = 11;
-
-    function toJsonLog(result) {
-        const log = {
-            songName: result.songName,
-            levelPath: result.levelPath,
-            timestamp: result.timestamp,
-            bpm: result.bpm,
-            speed: result.speed,
-            pitch: result.pitch,
-            isAngle: result.isAngle,
-            formatVersion: JSON_FORMAT_VERSION,
-            hitMarginVersion: result.hitMarginVersion,
-            judgeCodeVersion: result.judgeCodeVersion,
-            difficulty: result.difficulty
-        };
-
-        // One array per player, keyed 1-based as the JSON writer does it, so a
-        // converted co-op log reads exactly like one the game wrote itself.
-        result.offsets.forEach((tupleList, id) => {
-            log[`offsets_${id + 1}`] = tupleList;
         });
 
-        // Only present when the source really was cut short; a reader that does
-        // not know the field ignores it.
-        if (result.truncated) log.truncated = true;
-        return log;
-    }
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (file) handleFile(file);
+            fileInput.value = '';
+        });
 
-    async function handleFile(file) {
-        const status = document.getElementById('status');
-        const output = document.getElementById('output');
-        const downloadBtn = document.getElementById('downloadBtn');
-
-        status.textContent = 'Processing...';
-        status.className = '';
-
-        try {
-            const arrayBuffer = await file.arrayBuffer();
-            let fileData = new Uint8Array(arrayBuffer);
-            let truncated = false;
-
-            const isGzip = file.name.toLowerCase().endsWith('.gz') ||
-                          (fileData.length > 2 && fileData[0] === 0x1F && fileData[1] === 0x8B);
-
-            if (isGzip) {
-                status.textContent = 'Decompressing...';
-
-                try {
-                    const unwrapped = gunzipLog(fileData);
-                    fileData = unwrapped.bytes;
-                    truncated = unwrapped.truncated;
-                } catch (e) {
-                    throw new Error('Failed to decompress gzip file: ' + e.message);
-                }
+        // Accept a drop anywhere on the page, not just inside the small zone.
+        function hasFileDrag(event) {
+            const types = event.dataTransfer && event.dataTransfer.types;
+            if (!types) return false;
+            for (let i = 0; i < types.length; i++) {
+                if (types[i] === 'Files') return true;
             }
-
-            status.textContent = 'Parsing...';
-
-            const result = parseData(fileData);
-            // A truncated source stays truncated through the conversion.
-            result.truncated = result.truncated || truncated;
-
-            const recordCount = result.offsets.reduce((sum, tuples) => sum + tuples.length, 0);
-            const jsonString = JSON.stringify(toJsonLog(result), null, 2);
-            output.textContent = jsonString;
-            output.style.display = 'block';
-
-            const versionInfo = `binary v${result.sourceVersion}`
-                + (result.playerCount > 1 ? `, ${result.playerCount} players` : '')
-                + (result.hitMarginVersion ? `, ${result.hitMarginVersion}` : '');
-            status.textContent = `Conversion successful! (${recordCount} records, ${versionInfo}`
-                + (result.truncated ? ', source truncated' : '') + ')';
-            status.className = 'success';
-            downloadBtn.style.display = 'inline';
-            window._jsonResult = jsonString;
-            window._fileName = file.name.replace('.tlog.gz', '.json').replace('.tlog', '.json').replace('.gz', '.json');
-
-        } catch (err) {
-            status.textContent = 'Error: ' + err.message;
-            status.className = 'error';
-            output.style.display = 'none';
-            downloadBtn.style.display = 'none';
+            return false;
         }
-    }
 
-    const fileInput = document.getElementById('fileInput');
-    const selectLink = document.getElementById('selectLink');
+        let dragDepth = 0;
 
-    selectLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        fileInput.click();
-    });
+        document.addEventListener('dragenter', (event) => {
+            if (!hasFileDrag(event)) return;
+            event.preventDefault();
+            dragDepth++;
+            dropzone.classList.add('is-dragging');
+        });
 
-    fileInput.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (file) handleFile(file);
-    });
+        document.addEventListener('dragover', (event) => {
+            if (!hasFileDrag(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            dropzone.classList.add('is-dragging');
+        });
 
-    document.getElementById('downloadBtn').addEventListener('click', () => {
-        if (!window._jsonResult) return;
+        document.addEventListener('dragleave', (event) => {
+            if (!hasFileDrag(event)) return;
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) dropzone.classList.remove('is-dragging');
+        });
 
-        const blob = new Blob([window._jsonResult], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = window._fileName || 'output.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    });
+        document.addEventListener('drop', (event) => {
+            if (!hasFileDrag(event)) return;
+            event.preventDefault();
+            dragDepth = 0;
+            dropzone.classList.remove('is-dragging');
+            const file = event.dataTransfer.files && event.dataTransfer.files[0];
+            if (file) handleFile(file);
+        });
 
-    document.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-    });
+        downloadBtn.addEventListener('click', () => {
+            if (!currentJson) return;
+            const blob = new Blob([currentJson], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = currentFileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
 
-    document.addEventListener('drop', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+        function copyBySelection(text) {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.top = '0';
+            area.style.left = '-9999px';
+            document.body.appendChild(area);
+            let copied = false;
+            try {
+                area.focus();
+                area.select();
+                area.setSelectionRange(0, text.length);
+                copied = document.execCommand('copy');
+            } catch (err) {
+                copied = false;
+            } finally {
+                area.remove();
+            }
+            return copied;
+        }
 
-        const file = e.dataTransfer.files[0];
-        if (file) handleFile(file);
-    });
-</script>
+        copyBtn.addEventListener('click', async () => {
+            if (!currentJson) return;
+            let copied = false;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(currentJson);
+                    copied = true;
+                }
+            } catch (err) {
+                copied = false;
+            }
+            if (!copied) copied = copyBySelection(currentJson);
+
+            clearTimeout(copyFeedbackTimer);
+            copyLabel.textContent = copied ? '已复制' : '复制失败';
+            copyBtn.classList.toggle('is-done', copied);
+            copyFeedbackTimer = setTimeout(resetCopyButton, 1800);
+        });
+
+        themeToggle.addEventListener('click', () => {
+            const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            const next = current === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', next);
+            try { localStorage.setItem('adofai-theme', next); } catch (err) {}
+            themeToggle.setAttribute('aria-label', next === 'light' ? '切换到深色主题' : '切换到浅色主题');
+            themeToggle.title = themeToggle.getAttribute('aria-label');
+        });
+
+        themeToggle.setAttribute(
+            'aria-label',
+            document.documentElement.getAttribute('data-theme') === 'light' ? '切换到深色主题' : '切换到浅色主题'
+        );
+        themeToggle.title = themeToggle.getAttribute('aria-label');
+    })();
+    </script>
 </body>
 </html>
