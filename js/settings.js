@@ -431,16 +431,16 @@ function initializeSettingsUi() {
         if (typeof renderHistorySidebar === 'function') renderHistorySidebar();
     });
 
-    document.getElementById('settingsClearFiles')?.addEventListener('click', () => {
-        if (!confirm(t('settingsClearFilesConfirm'))) return;
+    document.getElementById('settingsClearFiles')?.addEventListener('click', async () => {
+        if (!await showAppConfirm(t('settingsClearFilesConfirm'))) return;
         if (typeof clearStoredHistoryFiles === 'function') clearStoredHistoryFiles();
     });
-    document.getElementById('settingsClearHistory')?.addEventListener('click', () => {
-        if (!confirm(t('historyClearConfirm'))) return;
+    document.getElementById('settingsClearHistory')?.addEventListener('click', async () => {
+        if (!await showAppConfirm(t('historyClearConfirm'))) return;
         if (typeof clearHistoryEntries === 'function') clearHistoryEntries();
     });
-    document.getElementById('settingsReset')?.addEventListener('click', () => {
-        if (!confirm(t('settingsResetConfirm'))) return;
+    document.getElementById('settingsReset')?.addEventListener('click', async () => {
+        if (!await showAppConfirm(t('settingsResetConfirm'))) return;
         try { localStorage.removeItem(APP_SETTINGS_KEY); } catch (err) { /* ignore */ }
         appSettings = Object.assign({}, DEFAULT_APP_SETTINGS, { railOpen: window.innerWidth > 1100 });
         if (typeof CHART_STATE_KEY !== 'undefined') {

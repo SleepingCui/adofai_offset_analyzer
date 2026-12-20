@@ -447,12 +447,53 @@ font-size: 0.9rem;
 color: var(--text-muted);
 text-align: right;
 max-width: 65%;
+margin-left: auto;
 word-break: break-all;
 line-height: 1.5;
 }
 #metaSummary {
 color: var(--text-strong);
 font-weight: 500;
+}
+.meta-path-line {
+display: flex;
+align-items: baseline;
+justify-content: flex-end;
+gap: 4px;
+width: 100%;
+min-width: 0;
+}
+.meta-path-line > strong {
+flex: none;
+white-space: nowrap;
+}
+.meta-level-path {
+display: flex;
+flex: 0 1 auto;
+max-width: calc(100% - 100px);
+min-width: 0;
+overflow: hidden;
+text-align: left;
+white-space: nowrap;
+}
+.meta-path-directory {
+flex: 1 1 0;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.meta-path-file {
+flex: 0 1 auto;
+max-width: 55%;
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.meta-full-path {
+direction: ltr;
+unicode-bidi: plaintext;
 }
 /* Only rendered for logs with more than one player; sits under the song name so
 the picker is the second thing read, right before the charts it filters. */
@@ -1923,6 +1964,10 @@ text-align: center;
 #metaInfo {
 max-width: 100%;
 text-align: left;
+margin-left: 0;
+}
+.meta-path-line {
+justify-content: flex-start;
 }
 .page-toolbar {
 top: 10px;
@@ -3852,6 +3897,212 @@ body.stream-transparent .stats-card {
     }
 }
 
+@keyframes app-dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.app-dialog {
+    box-sizing: border-box;
+    width: min(480px, calc(100vw - 32px));
+    max-height: min(80vh, 720px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    background: var(--panel-color);
+    color: var(--text-color);
+    box-shadow: var(--floating-shadow);
+}
+
+.app-dialog[open] {
+    animation: app-dialog-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.app-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(3px);
+}
+
+.app-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px 12px;
+}
+
+.app-dialog-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--info-soft-border);
+    border-radius: 50%;
+    background: var(--info-soft-bg);
+    color: var(--info-color);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.app-dialog-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.app-dialog-message {
+    max-height: min(55vh, 500px);
+    overflow: auto;
+    padding: 4px 20px 18px 60px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.app-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px 18px;
+    border-top: 1px solid var(--hairline);
+}
+
+.app-dialog-actions .btn {
+    min-width: 88px;
+}
+
+@media (max-width: 480px) {
+    .app-dialog-head {
+        padding: 16px 16px 10px;
+    }
+
+    .app-dialog-message {
+        padding: 4px 16px 16px;
+    }
+
+    .app-dialog-actions {
+        padding: 10px 16px 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-dialog[open] {
+        animation: none;
+    }
+}
+
+/* Analyzer motion pass: animate the results when they enter the page, then
+   keep the live view quiet while new hits arrive. */
+@keyframes analyzer-arrive {
+    0% { opacity: 0; transform: translateY(14px); }
+    72% { opacity: 1; transform: translateY(-2px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes stat-arrive {
+    0% { opacity: 0; transform: translateY(12px) scale(0.97); }
+    75% { opacity: 1; transform: translateY(-2px) scale(1.005); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes chart-arrive {
+    0% { opacity: 0; transform: translateY(18px) scale(0.99); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes backdrop-arrive {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes settings-group-arrive {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes accent-breathe {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-color) 0%, transparent); }
+    50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-color) 16%, transparent); }
+}
+
+body:not(.stream-mode) .container {
+    animation: analyzer-arrive 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+body:not(.stream-mode) .stats-grid:not([hidden]) .stats-card {
+    animation: stat-arrive 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+body:not(.stream-mode) .stats-grid:not([hidden]) .stats-card:nth-child(2) { animation-delay: 35ms; }
+body:not(.stream-mode) .stats-grid:not([hidden]) .stats-card:nth-child(3) { animation-delay: 70ms; }
+body:not(.stream-mode) .stats-grid:not([hidden]) .stats-card:nth-child(4) { animation-delay: 105ms; }
+
+body:not(.stream-mode) .stats-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--panel-shadow);
+}
+
+body:not(.stream-mode) .chart-section:not([hidden]) {
+    animation: chart-arrive 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Short repeating cadence makes a long chart list arrive as one sequence. */
+body:not(.stream-mode) .chart-section:nth-child(4n + 2):not([hidden]) { animation-delay: 35ms; }
+body:not(.stream-mode) .chart-section:nth-child(4n + 3):not([hidden]) { animation-delay: 70ms; }
+body:not(.stream-mode) .chart-section:nth-child(4n):not([hidden]) { animation-delay: 105ms; }
+
+.settings-backdrop:not([hidden]),
+.rail-backdrop:not([hidden]),
+.help-backdrop:not([hidden]),
+.export-backdrop:not([hidden]) {
+    animation: backdrop-arrive 0.2s ease-out both;
+}
+
+.settings-group[open] .settings-group-body {
+    animation: settings-group-arrive 0.2s ease-out both;
+    transform-origin: top;
+}
+
+.history-card:active {
+    transform: scale(0.985);
+}
+
+.settings-toggle[aria-pressed="true"],
+#settingsToggle[aria-expanded="true"],
+#historyToggle[aria-expanded="true"] {
+    animation: accent-breathe 0.7s ease-out;
+}
+
+.btn:hover:not(:disabled),
+.btn-sm:hover:not(:disabled),
+.export-option:hover {
+    filter: brightness(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:not(.stream-mode) .container,
+    body:not(.stream-mode) .stats-grid:not([hidden]) .stats-card,
+    body:not(.stream-mode) .chart-section:not([hidden]),
+    .settings-backdrop:not([hidden]),
+    .rail-backdrop:not([hidden]),
+    .help-backdrop:not([hidden]),
+    .export-backdrop:not([hidden]),
+    .settings-group[open] .settings-group-body,
+    #settingsToggle[aria-expanded="true"],
+    #historyToggle[aria-expanded="true"] {
+        animation: none;
+    }
+
+    body:not(.stream-mode) .stats-card:hover,
+    .history-card:active {
+        transform: none;
+    }
+}
+
 /* STREAMING_CHUNK:Range analysis workspace and launcher... */
 body.range-window-open {
     overflow: hidden;
@@ -4388,6 +4639,18 @@ body.range-window-open {
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.convert2-page .converter-language {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.convert2-page .converter-language-select {
+    width: auto;
+    min-width: 86px;
+    padding: 7px 9px;
+    font-size: 0.78rem;
 }
 
 .convert2-page .back-link {
@@ -5014,6 +5277,58 @@ body.range-window-open {
     .convert2-page .dropzone,
     .convert2-page .drop-icon,
     .convert2-page .preview-btn {
+        transition: none;
+    }
+}
+
+/* Small interaction motion: menus arrive from the control that opened them,
+   while pressed buttons give a brief tactile response. */
+@keyframes ui-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(5px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+#langMenuPanel:not([hidden]),
+#exportMenuPanel:not([hidden]),
+.chart-config-panel:not([hidden]),
+#scatterSettingsPanel:not([hidden]),
+#livePanel:not([hidden]) {
+    animation: ui-pop-in 0.16s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+    transform-origin: top right;
+}
+
+.btn:active,
+.btn-sm:active,
+.icon-btn:active,
+.export-option:active {
+    transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #langMenuPanel:not([hidden]),
+    #exportMenuPanel:not([hidden]),
+    .chart-config-panel:not([hidden]),
+    #scatterSettingsPanel:not([hidden]),
+    #livePanel:not([hidden]),
+    .settings-panel {
+        animation: none;
+    }
+
+    .btn:active,
+    .btn-sm:active,
+    .icon-btn:active,
+    .export-option:active {
+        transform: none;
+    }
+
+    .history-rail,
+    .app-main {
         transition: none;
     }
 }

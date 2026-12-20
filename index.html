@@ -1260,6 +1260,18 @@
     </div>
 </div>
 
+<dialog class="app-dialog" id="appDialog" role="alertdialog" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
+    <div class="app-dialog-head">
+        <span class="app-dialog-mark" aria-hidden="true">!</span>
+        <h2 id="appDialogTitle"></h2>
+    </div>
+    <div class="app-dialog-message" id="appDialogMessage"></div>
+    <div class="app-dialog-actions">
+        <button class="btn btn-reset" id="appDialogCancel" type="button" hidden></button>
+        <button class="btn" id="appDialogOk" type="button"></button>
+    </div>
+</dialog>
+
 <script src="i18n.js"></script>
 <script src="crpl2/concrpl2.js"></script>
 <!-- Classic scripts, not modules: the page is also opened straight from disk (file://),
@@ -1286,6 +1298,7 @@
 <script src="js/stream.js"></script>
 <script src="js/export.js"></script>
 <script src="js/help.js"></script>
+<script src="js/dialogs.js"></script>
 
 </body>
 </html>

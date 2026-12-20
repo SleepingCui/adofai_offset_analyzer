@@ -318,7 +318,7 @@ async function LoadFile(file, options) {
         return true;
 
     } catch (err) {
-        alert(t('parseFailed') + '\n' + err.message);
+        showAppAlert(t('parseFailed') + '\n' + err.message);
         console.error(err);
         return false;
     }
@@ -646,7 +646,7 @@ async function loadSourceFromUrl() {
         window.history.replaceState({}, document.title, cleanUrl);
     } catch (error) {
         console.error('Automatic log import failed:', error);
-        alert(`${t('autoImportFailed')}\n${error.message}`);
+        showAppAlert(`${t('autoImportFailed')}\n${error.message}`);
     }
 }
 

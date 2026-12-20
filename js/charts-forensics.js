@@ -737,7 +737,7 @@ async function loadComparisonFile(file, options) {
     } catch (err) {
         forensicCompare = null;
         if (nameEl) nameEl.textContent = '';
-        alert(t('parseFailed') + '\n' + err.message);
+        showAppAlert(t('parseFailed') + '\n' + err.message);
         drawComparisonChart();
     }
 }
@@ -764,7 +764,7 @@ async function loadComparisonHistory(id) {
                 updateHistoryEntry(id, { fileStored: false, size: 0 });
             }
             if (typeof renderHistorySidebar === 'function') renderHistorySidebar();
-            alert(t('historyNoFileHint'));
+            showAppAlert(t('historyNoFileHint'));
             forensicCompare = null;
             if (nameEl) nameEl.textContent = '';
             drawComparisonChart();
@@ -778,7 +778,7 @@ async function loadComparisonHistory(id) {
         await loadComparisonFile(file, { historyId: id });
     } catch (err) {
         console.error('Could not load comparison history file:', err);
-        alert(t('historyLoadFailed') + '\n' + err.message);
+        showAppAlert(t('historyLoadFailed') + '\n' + err.message);
         forensicCompare = null;
         if (nameEl) nameEl.textContent = '';
         drawComparisonChart();

@@ -7,6 +7,12 @@
 // in load order, which is also the dependency order.
 
 function getPreferredLanguage() {
+    try {
+        const saved = localStorage.getItem('adofai-language');
+        if (saved && I18N_STRINGS[saved]) return saved;
+    } catch (err) {
+        // Storage can be blocked; use the browser language below.
+    }
     const navLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
     
     if (navLang.startsWith('zh')) return 'zh';
@@ -204,12 +210,34 @@ function updateMetaInfo() {
                     `).join('')}
                 </select>
             </div>` : '';
+        const levelPath = currentMetaData.levelPath || 'Unknown';
 
         summaryEl.innerHTML = `
             <strong>${t('songName')}:</strong> ${currentMetaData.songName || 'Unknown'}<br>
-            <strong>${t('levelPath')}:</strong> ${currentMetaData.levelPath || 'Unknown'}
+            <div class="meta-path-line">
+                <strong>${t('levelPath')}:</strong>
+                <span class="meta-level-path" dir="ltr" title="">
+                    <span class="meta-path-directory"></span><span class="meta-path-file"></span>
+                </span>
+            </div>
             ${playerPicker}
         `;
+
+        const pathSeparator = Math.max(levelPath.lastIndexOf('\\'), levelPath.lastIndexOf('/'));
+        const pathLabel = summaryEl.querySelector('.meta-level-path');
+        const directoryLabel = summaryEl.querySelector('.meta-path-directory');
+        const fileLabel = summaryEl.querySelector('.meta-path-file');
+        const originalDirectory = pathSeparator >= 0 ? levelPath.slice(0, pathSeparator + 1) : '';
+        const fileName = pathSeparator >= 0 ? levelPath.slice(pathSeparator + 1) : levelPath;
+        const pathIsLong = levelPath.length > 112;
+        const rootMatch = levelPath.match(/^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+[\\/]|\/)/);
+        if (pathLabel) pathLabel.title = levelPath;
+        if (directoryLabel) {
+            directoryLabel.textContent = pathIsLong
+                ? `${originalDirectory.slice(0, Math.min(originalDirectory.length, (rootMatch ? rootMatch[0].length : 0) + 54))}…${pathSeparator >= 0 ? levelPath[pathSeparator] : ''}`
+                : originalDirectory;
+        }
+        if (fileLabel) fileLabel.textContent = fileName;
 
         // Re-attached on every render: the summary above is rebuilt from
         // scratch, so a listener added once would be discarded with it.
@@ -232,6 +260,7 @@ function updateMetaInfo() {
             : t('contextNone');
         detailsEl.innerHTML = `
             <div><strong>${t('formatVersion')}:</strong> ${currentMetaData.versionText || 'Unknown'}${truncatedSuffix}</div>
+            <div><strong>${t('levelPath')}:</strong> <span class="meta-full-path"></span></div>
             <div><strong>${t('analysisTime')}:</strong> ${currentMetaData.timestamp ? new Date(currentMetaData.timestamp * 1000).toLocaleString() : 'Unknown'}</div>
             <div><strong>${t('judgeVersion')}:</strong> ${currentMetaData.judgeCodeVersion ? `v${currentMetaData.judgeCodeVersion}` : t('legacyMode')}</div>
             <div><strong>${t('hitMarginVersion')}:</strong> ${currentMetaData.hitMarginVersion ?? 'Unknown'}</div>
@@ -246,6 +275,8 @@ function updateMetaInfo() {
             <div><strong>${t('recordCount')}:</strong> ${globalOffsets.length.toLocaleString()}${playerNote}</div>
             ${currentMetaData.truncated ? `<div class="meta-warning">${t('truncatedWarning')}</div>` : ''}
         `;
+        const fullPathEl = detailsEl.querySelector('.meta-full-path');
+        if (fullPathEl) fullPathEl.textContent = currentMetaData.levelPath || 'Unknown';
         detailsEl.hidden = !metaExpanded;
     }
     if (toggleEl) {
@@ -336,6 +367,7 @@ function setDisplayUnit(unit) {
 function setLanguage(lang) {
     if (!I18N_STRINGS[lang]) return;
     currentLang = lang;
+    try { localStorage.setItem('adofai-language', lang); } catch (err) { /* ignore */ }
 
     // The toolbar button and its popover options mirror the active language.
     const langLabel = document.getElementById('langToggleLabel');

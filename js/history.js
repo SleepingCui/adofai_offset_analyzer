@@ -279,7 +279,7 @@ async function openHistoryEntry(id) {
     const entry = getHistoryEntry(id);
     if (!entry) return;
     if (!entry.fileStored) {
-        alert(t('historyNoFileHint'));
+        showAppAlert(t('historyNoFileHint'));
         return;
     }
 
@@ -289,7 +289,7 @@ async function openHistoryEntry(id) {
         if (!record || !record.blob) {
             updateHistoryEntry(id, { fileStored: false, size: 0 });
             renderHistorySidebar();
-            alert(t('historyNoFileHint'));
+            showAppAlert(t('historyNoFileHint'));
             return;
         }
         const fileName = record.name || entry.file || 'timingshow.log';
@@ -309,7 +309,7 @@ async function openHistoryEntry(id) {
         }
     } catch (err) {
         console.error('Could not reopen history entry:', err);
-        alert(t('historyLoadFailed') + '\n' + err.message);
+        showAppAlert(t('historyLoadFailed') + '\n' + err.message);
     } finally {
         historyOpening = false;
     }
@@ -421,8 +421,8 @@ function initializeHistoryUi() {
         });
     }
 
-    document.getElementById('historyClear')?.addEventListener('click', () => {
-        if (!confirm(t('historyClearConfirm'))) return;
+    document.getElementById('historyClear')?.addEventListener('click', async () => {
+        if (!await showAppConfirm(t('historyClearConfirm'))) return;
         clearHistoryEntries();
     });
 
