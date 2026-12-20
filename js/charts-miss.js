@@ -195,11 +195,20 @@ function showChartTooltip(el, titleText, titleColor, lines) {
 
 // The panel is fixed to the viewport rather than the canvas, so a short chart
 // frame cannot clip it. It flips sides near the right/top edges.
-function positionChartTooltip(el, context) {
+function positionChartTooltip(el, context, dataPoint = null) {
+    // Visible chart sections animate with a transform, which makes a fixed
+    // descendant use the section as its containing block instead of the viewport.
+    if (el.parentElement !== document.body) document.body.appendChild(el);
+
     const tooltip = context.tooltip;
     const canvasRect = context.chart.canvas.getBoundingClientRect();
-    const caretX = canvasRect.left + tooltip.caretX;
-    const caretY = canvasRect.top + tooltip.caretY;
+    const pointElement = dataPoint && dataPoint.element;
+    const chartX = pointElement && Number.isFinite(pointElement.x) ? pointElement.x : tooltip.caretX;
+    const chartY = pointElement && Number.isFinite(pointElement.y) ? pointElement.y : tooltip.caretY;
+    const scaleX = context.chart.width ? canvasRect.width / context.chart.width : 1;
+    const scaleY = context.chart.height ? canvasRect.height / context.chart.height : 1;
+    const caretX = canvasRect.left + chartX * scaleX;
+    const caretY = canvasRect.top + chartY * scaleY;
     const margin = 12;
     let left = caretX + 14;
     let top = caretY - el.offsetHeight - 12;
@@ -295,7 +304,7 @@ function updateScatterTooltip(context, useTimeline, unit) {
     }
 
     showChartTooltip(el, title, color, lines);
-    positionChartTooltip(el, context);
+    positionChartTooltip(el, context, item);
 }
 
 // Halo pass first, core pass second: compositing one line at a time would let a
