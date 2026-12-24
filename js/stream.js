@@ -16,6 +16,8 @@
 //   &theme=dark|light  &lang=zh|en|kr
 //   &interval=100      render interval in ms, &window=10 rolling seconds
 //   &scale=125         zoom the page (percent; for a 1080p capture canvas)
+//   &css=...           custom CSS injected after the built-in stylesheet
+//                      (URL-encoded; the live panel builds this for you)
 //
 // The connection badge in the corner shows up on its own only when something
 // is wrong (a failed attempt or a dropped stream); it stays out of the scene
@@ -27,6 +29,20 @@
     'use strict';
 
     var params = new URLSearchParams(window.location.search);
+
+    // Custom rules go into a real <style> element after style.css, so ordinary
+    // CSS rules win at equal specificity. textContent keeps the CSS as text:
+    // a literal "</style>" inside it cannot break out into markup.
+    function injectCustomCss(raw) {
+        var css = (raw || '').trim();
+        if (!css) return;
+        var style = document.createElement('style');
+        style.id = 'streamCustomCssStyle';
+        style.textContent = css;
+        document.head.appendChild(style);
+    }
+    injectCustomCss(params.get('css'));
+
     if (params.get('stream') !== '1' && params.get('stream') !== 'true') {
         // The regular page carries the panel that explains how to build a
         // stream URL: the feature would otherwise only be found by reading code.
@@ -219,6 +235,8 @@
         if (prefs.title) query.set('title', '1');
         if (prefs.theme && prefs.theme !== 'auto') query.set('theme', prefs.theme);
         if (prefs.scale && prefs.scale !== 100) query.set('scale', String(prefs.scale));
+        var customCss = (prefs.css || '').trim();
+        if (customCss) query.set('css', customCss);
         query.set('live', String(port));
         // Keep the OBS URL default short; only a non-loopback host has to travel.
         if (host !== '127.0.0.1') query.set('host', host);

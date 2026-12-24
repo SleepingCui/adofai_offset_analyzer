@@ -48,7 +48,8 @@ const LIVE_STREAM_DEFAULTS = {
     transparent: true,
     title: false,
     theme: 'auto',
-    scale: LIVE_STREAM_DEFAULT_SCALE
+    scale: LIVE_STREAM_DEFAULT_SCALE,
+    css: ''
 };
 
 // The old preset names stay valid in hand-written URLs, so a source pasted
@@ -233,6 +234,7 @@ function liveNormalizeStreamPrefs(raw) {
         });
         if (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto') prefs.theme = raw.theme;
         if (raw.scale != null) prefs.scale = liveClampStreamScale(raw.scale);
+        if (typeof raw.css === 'string') prefs.css = raw.css;
     }
     return prefs;
 }
@@ -393,6 +395,8 @@ function liveRefreshUi() {
     if (themeSelect && themeSelect.value !== prefs.theme) themeSelect.value = prefs.theme;
     const scaleInput = liveEl('streamScaleInput');
     if (scaleInput && document.activeElement !== scaleInput) scaleInput.value = String(prefs.scale);
+    const customCss = liveEl('streamCustomCss');
+    if (customCss && document.activeElement !== customCss) customCss.value = prefs.css;
 
     const stats = liveEl('liveStats');
     if (stats) {
@@ -948,6 +952,10 @@ function liveConnectFromPanel() {
 function liveInit() {
     liveLoadPrefs();
     liveRefreshUi();
+    // The OBS panel is initialised before preferences are restored; rebuild its
+    // URL now so a reloaded CSS value (and the other saved options) is included
+    // even before the collapsible section is opened.
+    liveRefreshStreamUrl();
     liveSyncScatterFollowControls();
 
     const toggle = liveEl('liveToggle');
@@ -1065,6 +1073,13 @@ function liveInit() {
             const scale = liveClampStreamScale(streamScale.value);
             streamScale.value = String(scale);
             liveSetStreamPrefs({ scale: scale });
+        });
+    }
+
+    const streamCss = liveEl('streamCustomCss');
+    if (streamCss) {
+        streamCss.addEventListener('input', () => {
+            liveSetStreamPrefs({ css: streamCss.value });
         });
     }
 

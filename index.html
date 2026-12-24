@@ -162,6 +162,11 @@
                             <span class="live-unit">%</span>
                         </label>
                     </div>
+                    <div class="live-field live-css-field">
+                        <label for="streamCustomCss" data-i18n="streamCustomCssLabel">自定义 CSS</label>
+                        <textarea id="streamCustomCss" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder=".chart-section { ... }"></textarea>
+                    </div>
+                    <p class="live-hint" data-i18n="streamCustomCssHint">只作用于直播视图；填写后会自动写进上面的 OBS 地址。</p>
                     <div class="live-row">
                         <input class="live-url" id="streamUrlInput" readonly aria-label="OBS browser source URL">
                     </div>
@@ -711,13 +716,19 @@
     </div>
 
     <div class="tip">
-        <button class="tip-help" id="helpToggle" type="button" aria-haspopup="dialog" aria-controls="helpModal">
-            <span data-i18n="helpLink">帮助</span>
-        </button> |
         <a href="https://github.com/SleepingCui/TimingShow" target="_blank">TimingShow</a> | <a href="https://github.com/SleepingCui/adofai_offset_analyzer" target="_blank">Website source</a> | <a href="convert.html" target="_blank">Binary Converter</a>
     </div>
 </div>
 </main>
+
+<button class="icon-btn help-toggle" id="helpToggle" type="button" data-i18n-title="helpLink" title="帮助" aria-haspopup="dialog" aria-controls="helpModal">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M9.6 9.2a2.5 2.5 0 1 1 3.8 2.2c-1 .6-1.4 1.2-1.4 2.1"></path>
+        <circle cx="12" cy="17" r="0.7" fill="currentColor" stroke="none"></circle>
+    </svg>
+    <span data-i18n="helpLink">帮助</span>
+</button>
 
 <div class="settings-backdrop" id="settingsBackdrop" hidden></div>
 <aside class="settings-panel" id="settingsPanel" aria-labelledby="settingsTitle" hidden>

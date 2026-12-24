@@ -1401,24 +1401,34 @@ transition: var(--transition);
 .tip a:hover {
 text-decoration: underline;
 }
-.tip-help {
-display: inline;
-padding: 0;
-border: 0;
-background: none;
-color: var(--link-color);
-font: inherit;
-line-height: inherit;
-cursor: pointer;
-transition: var(--transition);
+/* Standalone help button pinned to the bottom-left of the page. On wide
+   screens it steps past the open history rail so the two never overlap. */
+.help-toggle {
+position: fixed;
+left: 16px;
+bottom: 16px;
+z-index: 65;
+gap: 6px;
+height: 40px;
+padding: 0 14px 0 11px;
+border-radius: 999px;
+transition: left 0.25s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-.tip-help:hover span {
-text-decoration: underline;
+.help-toggle svg {
+width: 18px;
+height: 18px;
+opacity: 0.85;
 }
-.tip-help:focus-visible {
-outline: 2px solid var(--link-color);
+.help-toggle:hover {
+border-color: var(--accent-color);
+color: var(--accent-color);
+}
+.help-toggle:focus-visible {
+outline: 2px solid var(--accent-color);
 outline-offset: 3px;
-border-radius: 4px;
+}
+body.rail-open .help-toggle {
+left: calc(var(--rail-width) + 48px);
 }
 
 /* Help dialog: capture a log in TimingShow, then read the charts. */
@@ -2770,6 +2780,9 @@ color: var(--text-faint);
 body.rail-open .app-main {
 padding-left: 16px;
 }
+body.rail-open .help-toggle {
+left: 16px;
+}
 .history-rail {
 top: 12px;
 bottom: 12px;
@@ -2803,6 +2816,11 @@ gap: 6px;
 .page-toolbar .icon-btn {
 height: 36px;
 min-width: 36px;
+}
+.help-toggle {
+left: 12px;
+bottom: 12px;
+height: 38px;
 }
 .page-toolbar #themeToggle {
 width: 36px;
@@ -3492,8 +3510,9 @@ margin-top: 1px;
 overflow-wrap: anywhere;
 }
 
-.live-stream-body .live-field-scale {
-flex: 0 0 auto;
+.live-stream-body .live-field.live-field-scale {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .live-field-scale input {
@@ -3661,6 +3680,38 @@ outline: none;
 border-color: var(--accent-color);
 }
 
+.live-css-field {
+flex-direction: column;
+align-items: stretch;
+gap: 4px;
+}
+
+.live-css-field label {
+color: var(--text-muted);
+font-size: 0.76rem;
+font-weight: 600;
+}
+
+.live-field textarea {
+width: 100%;
+min-height: 72px;
+padding: 6px 8px;
+resize: vertical;
+background: var(--control-bg);
+border: 1px solid var(--card-border);
+border-radius: var(--radius-sm);
+color: var(--text-color);
+font-family: ui-monospace, Consolas, 'Courier New', monospace;
+font-size: 0.7rem;
+line-height: 1.45;
+tab-size: 2;
+outline: none;
+}
+
+.live-field textarea:focus {
+border-color: var(--accent-color);
+}
+
 .live-url {
 width: 100%;
 padding: 6px 8px;
@@ -3710,6 +3761,7 @@ body.stream-mode .history-rail,
 body.stream-mode .header-panel,
 body.stream-mode .empty-state,
 body.stream-mode .tip,
+body.stream-mode .help-toggle,
 body.stream-mode .chart-config,
 body.stream-mode #chartConfigToggle,
 body.stream-mode .axis-full-toggle,
@@ -5328,6 +5380,7 @@ body.range-window-open {
     }
 
     .history-rail,
+    .help-toggle,
     .app-main {
         transition: none;
     }

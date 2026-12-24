@@ -1,4 +1,4 @@
-// Footer help link: opens the how-to dialog and keeps keyboard focus inside it.
+// Floating help button: opens the how-to dialog and keeps keyboard focus inside it.
 (function () {
     const modal = document.getElementById('helpModal');
     const backdrop = document.getElementById('helpBackdrop');
