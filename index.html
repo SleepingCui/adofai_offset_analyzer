@@ -451,38 +451,6 @@
             </div>
         </div>
 
-        <div class="chart-section" id="sectionHeatmap" hidden>
-            <div class="chart-heading">
-                <h3 data-i18n="heatmapTitle">偏移量密度热力图</h3>
-                <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
-                    <input type="checkbox" data-show-out-of-range="heatmap">
-                    <span data-i18n="showOutOfRange">显示超出范围的点</span>
-                </label>
-            </div>
-            <div class="stat-tiles" id="heatmapStats"></div>
-            <div class="chart-wrapper">
-                <div class="heatmap-filter-container" id="heatmapFilterContainer" style="display: none;">
-                    <label class="range-control">
-                        <span data-i18n="heatmapYAxis">纵轴</span>
-                        <select id="heatmapYSelect" class="heatmap-select">
-                            <option value="previous" data-i18n="heatmapYPrevious">上一键偏移量</option>
-                            <option value="delta" data-i18n="heatmapYDelta">与上一键的差值</option>
-                            <option value="absDelta" data-i18n="heatmapYAbsDelta">与上一键差值的大小</option>
-                        </select>
-                    </label>
-                    <div class="heatmap-scale">
-                        <span class="heatmap-scale-label" data-i18n="heatmapFew">少</span>
-                        <div class="heatmap-scale-bar" id="heatmapScaleBar"></div>
-                        <span class="heatmap-scale-label" data-i18n="heatmapMany">多</span>
-                    </div>
-                </div>
-                <div class="axis-crop-badge" id="heatmapAxisCropBadge"></div>
-                <div class="chart-canvas-box">
-                    <canvas id="heatmapChart"></canvas>
-                </div>
-            </div>
-        </div>
-
         <div class="chart-section" id="sectionRolling" hidden>
             <h3 data-i18n="rollingTitle">滑动均值与波动带</h3>
             <div class="stat-tiles" id="rollingStats"></div>
@@ -504,6 +472,52 @@
                 </div>
                 <div class="chart-canvas-box">
                     <canvas id="rollingChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section" id="sectionStability" hidden>
+            <h3 data-i18n="stabilityTitle">滚动 UR 稳定性</h3>
+            <div class="stat-tiles" id="stabilityStats"></div>
+            <div class="chart-wrapper">
+                <div class="chart-canvas-box">
+                    <canvas id="stabilityChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section chart-section--subplots" id="sectionPhaseDiagnostics" hidden>
+            <h3 data-i18n="phaseDiagTitle">分段表现诊断</h3>
+            <div class="stat-tiles" id="phaseStats"></div>
+            <div class="diag-subplots">
+                <div class="diag-subplot diag-subplot--full">
+                    <h4 class="diag-subplot-title" data-i18n="diagPanelUr">A · 每段 UR</h4>
+                    <div class="chart-wrapper chart-wrapper--diag">
+                        <div class="chart-canvas-box"><canvas id="phaseUrChart"></canvas></div>
+                    </div>
+                </div>
+                <div class="diag-subplot">
+                    <h4 class="diag-subplot-title" data-i18n="diagPanelXp">B · 每段 XPerfect 占比</h4>
+                    <div class="chart-wrapper chart-wrapper--diag">
+                        <div class="chart-canvas-box"><canvas id="phaseXpChart"></canvas></div>
+                    </div>
+                </div>
+                <div class="diag-subplot">
+                    <h4 class="diag-subplot-title" data-i18n="diagPanelSevere">C · 每段严重失误次数</h4>
+                    <div class="chart-wrapper chart-wrapper--diag">
+                        <div class="chart-canvas-box"><canvas id="phaseSevereChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <p class="chart-hint" id="phaseHint" hidden></p>
+        </div>
+
+        <div class="chart-section" id="sectionFatigue" hidden>
+            <h3 data-i18n="fatigueTitle">连击疲劳曲线</h3>
+            <div class="stat-tiles" id="fatigueStats"></div>
+            <div class="chart-wrapper">
+                <div class="chart-canvas-box">
+                    <canvas id="fatigueChart"></canvas>
                 </div>
             </div>
         </div>
@@ -537,32 +551,13 @@
             <div class="bpm-segments" id="bpmSegments"></div>
         </div>
 
-        <div class="chart-section" id="sectionReturn" hidden>
-            <div class="chart-heading">
-                <h3 data-i18n="returnTitle">相邻两键偏移量关系</h3>
-                <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
-                    <input type="checkbox" data-show-out-of-range="returnMap">
-                    <span data-i18n="showOutOfRange">显示超出范围的点</span>
-                </label>
+        <div class="chart-section" id="sectionBpmBubbles" hidden>
+            <h3 data-i18n="bpmBubbleTitle">连续同 BPM 段的平均偏移与 UR</h3>
+            <div class="stat-tiles" id="bpmBubbleStats"></div>
+            <div class="chart-wrapper chart-wrapper--diag-bubble">
+                <div class="chart-canvas-box"><canvas id="bpmBubbleChart"></canvas></div>
             </div>
-            <div class="stat-tiles" id="returnStats"></div>
-            <div class="chart-wrapper">
-                <div class="axis-crop-badge" id="returnAxisCropBadge"></div>
-                <div class="chart-canvas-box">
-                    <canvas id="returnChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <div class="chart-section" id="sectionAcf" hidden>
-            <h3 data-i18n="acfTitle">自相关图</h3>
-            <div class="stat-tiles" id="acfStats"></div>
-            <div class="chart-wrapper">
-                <div class="axis-crop-badge" id="acfNote"></div>
-                <div class="chart-canvas-box">
-                    <canvas id="acfChart"></canvas>
-                </div>
-            </div>
+            <p class="chart-hint" id="bpmBubbleHint" hidden></p>
         </div>
 
         <div class="chart-section" id="sectionDistribution" hidden>
@@ -599,12 +594,64 @@
             </div>
         </div>
 
+        <div class="chart-section" id="sectionHeatmap" hidden>
+            <div class="chart-heading">
+                <h3 data-i18n="heatmapTitle">偏移量密度热力图</h3>
+                <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
+                    <input type="checkbox" data-show-out-of-range="heatmap">
+                    <span data-i18n="showOutOfRange">显示超出范围的点</span>
+                </label>
+            </div>
+            <div class="stat-tiles" id="heatmapStats"></div>
+            <div class="chart-wrapper">
+                <div class="heatmap-filter-container" id="heatmapFilterContainer" style="display: none;">
+                    <label class="range-control">
+                        <span data-i18n="heatmapYAxis">纵轴</span>
+                        <select id="heatmapYSelect" class="heatmap-select">
+                            <option value="previous" data-i18n="heatmapYPrevious">上一键偏移量</option>
+                            <option value="delta" data-i18n="heatmapYDelta">与上一键的差值</option>
+                            <option value="absDelta" data-i18n="heatmapYAbsDelta">与上一键差值的大小</option>
+                        </select>
+                    </label>
+                    <div class="heatmap-scale">
+                        <span class="heatmap-scale-label" data-i18n="heatmapFew">少</span>
+                        <div class="heatmap-scale-bar" id="heatmapScaleBar"></div>
+                        <span class="heatmap-scale-label" data-i18n="heatmapMany">多</span>
+                    </div>
+                </div>
+                <div class="axis-crop-badge" id="heatmapAxisCropBadge"></div>
+                <div class="chart-canvas-box">
+                    <canvas id="heatmapChart"></canvas>
+                </div>
+            </div>
+        </div>
+
         <div class="chart-section" id="sectionPie" hidden>
             <h3 data-i18n="pieTitle">判定分布比例</h3>
             <div class="chart-wrapper chart-wrapper--judgement">
                 <div class="judgement-strip" id="judgementStrip" role="img"></div>
                 <div class="judgement-legend" id="judgementLegend"></div>
             </div>
+        </div>
+
+        <div class="chart-section chart-section--subplots" id="sectionCompositionSerial" hidden>
+            <h3 data-i18n="compTitle">判定构成与序列记忆</h3>
+            <div class="stat-tiles" id="compStats"></div>
+            <div class="diag-subplots diag-subplots--comp">
+                <div class="diag-subplot">
+                    <h4 class="diag-subplot-title" data-i18n="diagCompTitleA">各时段判定构成</h4>
+                    <div class="chart-wrapper chart-wrapper--diag-tall">
+                        <div class="chart-canvas-box"><canvas id="compChart"></canvas></div>
+                    </div>
+                </div>
+                <div class="diag-subplot">
+                    <h4 class="diag-subplot-title" data-i18n="diagCompTitleB">自相关：全体 vs XPerfect 子序列</h4>
+                    <div class="chart-wrapper chart-wrapper--diag-tall">
+                        <div class="chart-canvas-box"><canvas id="serialChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <p class="chart-hint" id="compHint" hidden></p>
         </div>
 
         <div class="chart-section" id="sectionXacc" hidden>
@@ -639,6 +686,53 @@
             </div>
         </div>
 
+        <div class="chart-section" id="sectionReturn" hidden>
+            <div class="chart-heading">
+                <h3 data-i18n="returnTitle">相邻两键偏移量关系</h3>
+                <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
+                    <input type="checkbox" data-show-out-of-range="returnMap">
+                    <span data-i18n="showOutOfRange">显示超出范围的点</span>
+                </label>
+            </div>
+            <div class="stat-tiles" id="returnStats"></div>
+            <div class="chart-wrapper">
+                <div class="axis-crop-badge" id="returnAxisCropBadge"></div>
+                <div class="chart-canvas-box">
+                    <canvas id="returnChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section" id="sectionAcf" hidden>
+            <h3 data-i18n="acfTitle">自相关图</h3>
+            <div class="stat-tiles" id="acfStats"></div>
+            <div class="chart-wrapper">
+                <div class="axis-crop-badge" id="acfNote"></div>
+                <div class="chart-canvas-box">
+                    <canvas id="acfChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section" id="sectionFloorRepeats" hidden>
+            <h3 data-i18n="floorRepeatTitle">同层连续命中的偏移变化</h3>
+            <div class="stat-tiles" id="floorRepeatStats"></div>
+            <div class="chart-wrapper chart-wrapper--diag-floor">
+                <div class="chart-canvas-box"><canvas id="floorRepeatChart"></canvas></div>
+            </div>
+            <p class="chart-hint" id="floorRepeatHint" hidden></p>
+        </div>
+
+        <div class="chart-section" id="sectionCompensation" hidden>
+            <h3 data-i18n="compensationTitle">去趋势 lag-1 补偿</h3>
+            <div class="stat-tiles" id="compensationStats"></div>
+            <div class="chart-wrapper">
+                <div class="chart-canvas-box">
+                    <canvas id="compensationChart"></canvas>
+                </div>
+            </div>
+        </div>
+
         <div class="chart-section" id="sectionHurst" hidden>
             <h3 data-i18n="hurstTitle">Hurst / DFA 长程相关性</h3>
             <div class="stat-tiles" id="hurstStats"></div>
@@ -656,36 +750,6 @@
             <div class="chart-wrapper">
                 <div class="chart-canvas-box">
                     <canvas id="spectrumChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <div class="chart-section" id="sectionFatigue" hidden>
-            <h3 data-i18n="fatigueTitle">连击疲劳曲线</h3>
-            <div class="stat-tiles" id="fatigueStats"></div>
-            <div class="chart-wrapper">
-                <div class="chart-canvas-box">
-                    <canvas id="fatigueChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <div class="chart-section" id="sectionCompensation" hidden>
-            <h3 data-i18n="compensationTitle">去趋势 lag-1 补偿</h3>
-            <div class="stat-tiles" id="compensationStats"></div>
-            <div class="chart-wrapper">
-                <div class="chart-canvas-box">
-                    <canvas id="compensationChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <div class="chart-section" id="sectionStability" hidden>
-            <h3 data-i18n="stabilityTitle">滚动 UR 稳定性</h3>
-            <div class="stat-tiles" id="stabilityStats"></div>
-            <div class="chart-wrapper">
-                <div class="chart-canvas-box">
-                    <canvas id="stabilityChart"></canvas>
                 </div>
             </div>
         </div>
@@ -1259,6 +1323,22 @@
                     <dd data-i18n="stabilityNote">横轴是按键序号，纵轴是每 100 键窗口的 UR（10σ）。曲线越高表示该段波动越大，起伏表示不同段落稳定性不同；平均滚动 UR 看整体水平，最大滚动 UR 看最不稳定的一段。</dd>
                 </div>
                 <div class="help-cheat">
+                    <dt data-i18n="phaseDiagTitle">分段表现诊断</dt>
+                    <dd data-i18n="diagPhaseNote">按命中数十等分；UR = 10 × 段内总体标准差（ms），XPerfect = judge 4，严重失误 = Too Early / Very Early / Very Late / Too Late（judge 0 / 1 / 7 / 8）。“末 20%”取最后两段。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="bpmBubbleTitle">连续同 BPM 段的平均偏移与 UR</dt>
+                    <dd data-i18n="diagBpmNote">每个气泡是一段连续同 BPM 的命中；只画命中数 ≥ 16 的段。横轴是平均偏移，纵轴是 UR（10σ），气泡面积与命中数成正比；颜色只用来区分 BPM，悬停可看段号、范围与各项指标。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="compTitle">判定构成与序列记忆</dt>
+                    <dd data-i18n="diagCompNote">左：全样本、前 80% 与末 20% 命中的判定构成，Perfect 与 Perfect+ 合并显示。右：剔除未击打等非击打记录后，全体与仅 XPerfect 命中子序列的自相关；子序列按命中顺序计算，样本更少，波动更大。</dd>
+                </div>
+                <div class="help-cheat">
+                    <dt data-i18n="floorRepeatTitle">同层连续命中的偏移变化</dt>
+                    <dd data-i18n="diagFloorNote">连续同 floor 的相邻两次命中算一对，每对从第一次（红）指向第二次（青），越靠右越晚。图中只画 |变化| 最大的 12 对，悬停可看两次判定和差值。</dd>
+                </div>
+                <div class="help-cheat">
                     <dt data-i18n="compareTitle">双回放对比</dt>
                     <dd data-i18n="compareNote">横轴是本文件偏移，纵轴是第二份日志的偏移，每个点是一对相同序号的击打。点越贴近 y = x，两份记录越接近；r 是这些点的相关系数。平均 |差| 是逐点差值的平均大小；容差内占比越高、几乎相同占比越高，逐点差异越小；异号占比看两次偏差方向相反的比例。</dd>
                 </div>
@@ -1300,6 +1380,8 @@
 <script src="js/charts-heatmap.js"></script>
 <script src="js/stats-timing.js"></script>
 <script src="js/charts-forensics.js"></script>
+<script src="js/stats-diagnostics.js"></script>
+<script src="js/charts-diagnostics.js"></script>
 <script src="js/history.js"></script>
 <script src="js/data.js"></script>
 <script src="js/range-analysis.js"></script>

@@ -399,7 +399,12 @@ function collectSectionParts(entry, section) {
     const heading = section.querySelector('h3');
     const title = heading ? heading.textContent.trim() : t(entry.titleKey);
 
-    const canvas = section.querySelector('.chart-canvas-box canvas');
+    // A section may contain several subplot canvases (the decile panel has
+    // three, the composition panel two). Keep `canvas` as the first one for
+    // older callers, and carry every usable canvas for the image export.
+    const canvases = Array.from(section.querySelectorAll('.chart-canvas-box canvas'))
+        .filter(candidate => candidate.width > 1 && candidate.height > 1);
+    const canvas = canvases[0] || null;
 
     const stats = [];
     section.querySelectorAll('.stat-tile').forEach(tile => {
@@ -469,7 +474,7 @@ function collectSectionParts(entry, section) {
     }
 
     const usableCanvas = canvas && canvas.width > 1 && canvas.height > 1 ? canvas : null;
-    return { title, canvas: usableCanvas, stats, notes, legends, pieSegments };
+    return { title, canvas: usableCanvas, canvases, stats, notes, legends, pieSegments };
 }
 
 function isElementVisible(el) {
@@ -1127,14 +1132,74 @@ function addExportChartBody(doc, parts) {
         addExportStatTiles(doc, parts.stats);
         doc.space(14);
     }
-    if (parts.canvas) {
-        addExportChartSurface(doc, parts.canvas, parts.legends);
-        doc.space(12);
+    const canvases = parts.canvases && parts.canvases.length
+        ? parts.canvases
+        : (parts.canvas ? [parts.canvas] : []);
+    if (canvases.length) {
+        // A wide lead plot (the decile UR chart) stays full-width. Compact
+        // companion plots share a row, so their labels are not enlarged to
+        // billboard size by being stretched across the whole export page.
+        const leadIsWide = canvases.length > 1
+            && (canvases[0].width / canvases[0].height)
+                > 1.4 * (canvases[1].width / canvases[1].height);
+        const firstInGrid = leadIsWide ? 1 : 0;
+        if (leadIsWide) {
+            addExportChartSurface(doc, canvases[0], parts.legends);
+            doc.space(12);
+        }
+        const remaining = canvases.slice(firstInGrid);
+        if (remaining.length === 1) {
+            addExportChartSurface(doc, remaining[0], leadIsWide ? [] : parts.legends);
+            doc.space(12);
+        } else if (remaining.length > 1) {
+            addExportChartGrid(doc, remaining, leadIsWide ? [] : parts.legends);
+            doc.space(12);
+        }
     } else if (parts.pieSegments.length) {
         addExportPieSurface(doc, parts.pieSegments, parts.legends);
         doc.space(12);
     }
     if (parts.notes.length) addExportNotes(doc, parts.notes);
+}
+
+function addExportChartGrid(doc, canvases, legends) {
+    const gap = 12;
+    const padding = 14;
+    const columns = Math.min(2, canvases.length);
+    const cardW = (doc.contentW - gap * (columns - 1)) / columns;
+    const imageW = cardW - padding * 2;
+    const cards = canvases.map(canvas => {
+        const imageH = Math.max(90, Math.round(imageW * canvas.height / canvas.width));
+        return { canvas, imageH, height: padding * 2 + imageH };
+    });
+    const rows = [];
+    for (let start = 0; start < cards.length; start += columns) {
+        rows.push(cards.slice(start, start + columns));
+    }
+    const gridH = rows.reduce((sum, row) => sum + Math.max.apply(null, row.map(card => card.height)), 0)
+        + gap * (rows.length - 1);
+    const legend = layoutExportLegends(doc, legends || [], doc.contentW);
+    const legendGap = legend.height ? 12 : 0;
+    const totalH = gridH + legendGap + legend.height;
+
+    doc.add(totalH, (ctx, y) => {
+        let cursorY = y;
+        rows.forEach(row => {
+            const rowH = Math.max.apply(null, row.map(card => card.height));
+            row.forEach((card, column) => {
+                const x = doc.contentX + column * (cardW + gap);
+                ctx.fillStyle = doc.palette.surface;
+                exportRoundRect(ctx, x, cursorY, cardW, rowH, 10);
+                ctx.fill();
+                ctx.strokeStyle = doc.palette.hairline;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.drawImage(card.canvas, x + padding, cursorY + padding, imageW, card.imageH);
+            });
+            cursorY += rowH + gap;
+        });
+        if (legend.height) legend.draw(ctx, doc.contentX, y + gridH + legendGap);
+    });
 }
 
 function addExportStatTiles(doc, stats) {
@@ -1295,7 +1360,8 @@ function addExportNotes(doc, notes) {
 // ---- Composition ----------------------------------------------------------
 
 function hasExportVisual(parts) {
-    return !!(parts && (parts.canvas || (parts.pieSegments && parts.pieSegments.length)));
+    return !!(parts && ((parts.canvases && parts.canvases.length) || parts.canvas
+        || (parts.pieSegments && parts.pieSegments.length)));
 }
 
 function buildFullImageCanvas() {

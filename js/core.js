@@ -525,6 +525,7 @@ let heatmapChart = null;
 // The four original charts below predate the selection layer and still clear
 // themselves in clearData(); everything registered after them owns its cleanup.
 const CHART_SECTIONS = [
+    // ── 时序表现：先看单次命中，再看滑动、分段、疲劳与速度条件 ──
     { key: 'scatter', sectionId: 'sectionScatter', titleKey: 'scatterTitle', defaultVisible: true, consumesRange: true, render: () => renderScatterChart() },
     {
         key: 'miss', sectionId: 'sectionMiss', titleKey: 'missTitle', defaultVisible: true,
@@ -541,6 +542,30 @@ const CHART_SECTIONS = [
             if (emptyEl) emptyEl.hidden = true;
             const filterEl = document.getElementById('missFilterContainer');
             if (filterEl) filterEl.style.display = 'none';
+        }
+    },
+    { key: 'rolling', sectionId: 'sectionRolling', titleKey: 'rollingTitle', defaultVisible: false, consumesRange: true, render: () => renderRollingChart() },
+    { key: 'stability', sectionId: 'sectionStability', titleKey: 'stabilityTitle', defaultVisible: false, consumesRange: true, render: () => renderStabilityChart(), onClear: () => clearForensicPanels() },
+    { key: 'phaseDiagnostics', sectionId: 'sectionPhaseDiagnostics', titleKey: 'phaseDiagTitle', defaultVisible: false, consumesRange: true, render: () => renderPhaseDiagnostics(), onClear: () => clearDiagnosticPanels() },
+    { key: 'fatigue', sectionId: 'sectionFatigue', titleKey: 'fatigueTitle', defaultVisible: false, consumesRange: true, render: () => renderFatigueChart(), onClear: () => clearForensicPanels() },
+    { key: 'bpm', sectionId: 'sectionBpm', titleKey: 'bpmTitle', defaultVisible: false, consumesRange: true, render: () => renderBpmChart() },
+    { key: 'bpmBubbles', sectionId: 'sectionBpmBubbles', titleKey: 'bpmBubbleTitle', defaultVisible: false, consumesRange: true, render: () => renderBpmBubbleChart(), onClear: () => clearDiagnosticPanels() },
+
+    // ── 分布与判定构成：从整体形状到分项，再到分段的判定构成 ──
+    { key: 'distribution', sectionId: 'sectionDistribution', titleKey: 'distTitle', defaultVisible: true, axisCrop: true, consumesRange: true, render: () => renderDistributionChart() },
+    {
+        key: 'delta', sectionId: 'sectionDelta', titleKey: 'deltaTitle', defaultVisible: false, axisCrop: true,
+        // The first range-aware module: it pairs neighbours *within the
+        // selection*, so a delta at the seam is never computed across the
+        // boundary of what the user asked to look at.
+        consumesRange: true,
+        render: () => renderDeltaChart(),
+        onClear: () => {
+            if (deltaChart) { deltaChart.destroy(); deltaChart = null; }
+            const statsEl = document.getElementById('deltaStats');
+            if (statsEl) statsEl.innerHTML = '';
+            const badgeEl = document.getElementById('deltaAxisCropBadge');
+            if (badgeEl) badgeEl.style.display = 'none';
         }
     },
     {
@@ -563,8 +588,14 @@ const CHART_SECTIONS = [
             if (barEl) barEl.style.background = '';
         }
     },
-    { key: 'rolling', sectionId: 'sectionRolling', titleKey: 'rollingTitle', defaultVisible: false, consumesRange: true, render: () => renderRollingChart() },
-    { key: 'bpm', sectionId: 'sectionBpm', titleKey: 'bpmTitle', defaultVisible: false, consumesRange: true, render: () => renderBpmChart() },
+    { key: 'pie', sectionId: 'sectionPie', titleKey: 'pieTitle', defaultVisible: true, consumesRange: true, render: () => renderJudgementStrip() },
+    { key: 'compositionSerial', sectionId: 'sectionCompositionSerial', titleKey: 'compTitle', defaultVisible: false, consumesRange: true, render: () => renderCompositionDiagnostics(), onClear: () => clearDiagnosticPanels() },
+
+    // ── 命中质量与连击 ──
+    { key: 'xacc', sectionId: 'sectionXacc', titleKey: 'xaccTitle', defaultVisible: true, consumesRange: true, render: () => renderXaccChart() },
+    { key: 'combo', sectionId: 'sectionCombo', titleKey: 'comboTitle', defaultVisible: false, consumesRange: true, render: () => renderComboChart() },
+
+    // ── 序列依赖、重复结构与长程特征 ──
     { key: 'returnMap', sectionId: 'sectionReturn', titleKey: 'returnTitle', defaultVisible: false, axisCrop: true, consumesRange: true, render: () => renderReturnChart() },
     {
         key: 'acf', sectionId: 'sectionAcf', titleKey: 'acfTitle', defaultVisible: false,
@@ -580,33 +611,16 @@ const CHART_SECTIONS = [
             if (noteEl) { noteEl.innerText = ''; noteEl.style.display = 'none'; }
         }
     },
-    { key: 'distribution', sectionId: 'sectionDistribution', titleKey: 'distTitle', defaultVisible: true, axisCrop: true, consumesRange: true, render: () => renderDistributionChart() },
-    {
-        key: 'delta', sectionId: 'sectionDelta', titleKey: 'deltaTitle', defaultVisible: false, axisCrop: true,
-        // The first range-aware module: it pairs neighbours *within the
-        // selection*, so a delta at the seam is never computed across the
-        // boundary of what the user asked to look at.
-        consumesRange: true,
-        render: () => renderDeltaChart(),
-        onClear: () => {
-            if (deltaChart) { deltaChart.destroy(); deltaChart = null; }
-            const statsEl = document.getElementById('deltaStats');
-            if (statsEl) statsEl.innerHTML = '';
-            const badgeEl = document.getElementById('deltaAxisCropBadge');
-            if (badgeEl) badgeEl.style.display = 'none';
-        }
-    },
-    { key: 'pie', sectionId: 'sectionPie', titleKey: 'pieTitle', defaultVisible: true, consumesRange: true, render: () => renderJudgementStrip() },
-    { key: 'xacc', sectionId: 'sectionXacc', titleKey: 'xaccTitle', defaultVisible: true, consumesRange: true, render: () => renderXaccChart() },
-    { key: 'combo', sectionId: 'sectionCombo', titleKey: 'comboTitle', defaultVisible: false, consumesRange: true, render: () => renderComboChart() },
+    { key: 'floorRepeats', sectionId: 'sectionFloorRepeats', titleKey: 'floorRepeatTitle', defaultVisible: false, consumesRange: true, render: () => renderFloorRepeatChart(), onClear: () => clearDiagnosticPanels() },
+    { key: 'compensation', sectionId: 'sectionCompensation', titleKey: 'compensationTitle', defaultVisible: false, consumesRange: true, render: () => renderCompensationChart(), onClear: () => clearForensicPanels() },
     // The forensic panels are deliberately opt-in: each one answers a narrow
     // question and they would bury the timing charts if they opened with every
     // import. They all share one cleanup hook, which owns the caches too.
     { key: 'hurst', sectionId: 'sectionHurst', titleKey: 'hurstTitle', defaultVisible: false, consumesRange: true, render: () => renderHurstChart(), onClear: () => clearForensicPanels() },
     { key: 'spectrum', sectionId: 'sectionSpectrum', titleKey: 'spectrumTitle', defaultVisible: false, consumesRange: true, render: () => renderSpectrumChart(), onClear: () => clearForensicPanels() },
-    { key: 'fatigue', sectionId: 'sectionFatigue', titleKey: 'fatigueTitle', defaultVisible: false, consumesRange: true, render: () => renderFatigueChart(), onClear: () => clearForensicPanels() },
-    { key: 'compensation', sectionId: 'sectionCompensation', titleKey: 'compensationTitle', defaultVisible: false, consumesRange: true, render: () => renderCompensationChart(), onClear: () => clearForensicPanels() },
-    { key: 'stability', sectionId: 'sectionStability', titleKey: 'stabilityTitle', defaultVisible: false, consumesRange: true, render: () => renderStabilityChart(), onClear: () => clearForensicPanels() },
+
+    // Always keep the dual-replay comparison at the very bottom. moveChartSection
+    // refuses to cross this boundary, and saved state is re-pinned on restore.
     { key: 'compare', sectionId: 'sectionCompare', titleKey: 'compareTitle', defaultVisible: false, consumesRange: true, render: () => renderCompareChart(), onClear: () => clearForensicPanels() }
 ];
 CHART_SECTIONS.forEach(entry => {
@@ -614,6 +628,13 @@ CHART_SECTIONS.forEach(entry => {
     if (entry.axisCrop) entry.showOutOfRange = false;
 });
 const DEFAULT_CHART_ORDER = CHART_SECTIONS.map(entry => entry.key);
+const PINNED_LAST_CHART_KEY = 'compare';
+
+function pinLastChartSection() {
+    const index = CHART_SECTIONS.findIndex(entry => entry.key === PINNED_LAST_CHART_KEY);
+    if (index < 0 || index === CHART_SECTIONS.length - 1) return;
+    CHART_SECTIONS.push(CHART_SECTIONS.splice(index, 1)[0]);
+}
 
 // Optional persistence for the chart picker: visibility, order, and the
 // "show out-of-range points" flags. It is off by default because most readers
@@ -947,6 +968,7 @@ function applyChartOrder() {
     const container = document.getElementById('chartsContainer');
     if (!container) return;
 
+    pinLastChartSection();
     CHART_SECTIONS.forEach(entry => {
         const section = document.getElementById(entry.sectionId);
         if (section) container.appendChild(section);
@@ -954,9 +976,13 @@ function applyChartOrder() {
 }
 
 function moveChartSection(key, delta) {
+    if (key === PINNED_LAST_CHART_KEY) return;
+    pinLastChartSection();
     const index = CHART_SECTIONS.findIndex(entry => entry.key === key);
     const target = index + delta;
-    if (index < 0 || target < 0 || target >= CHART_SECTIONS.length) return;
+    // The last slot is reserved for compare; a normal chart can move up to
+    // second-from-last but can never swap with (or jump past) the pinned chart.
+    if (index < 0 || target < 0 || target >= CHART_SECTIONS.length - 1) return;
 
     const moved = CHART_SECTIONS.splice(index, 1)[0];
     CHART_SECTIONS.splice(target, 0, moved);
@@ -968,6 +994,7 @@ function moveChartSection(key, delta) {
 
 function resetChartOrder() {
     CHART_SECTIONS.sort((a, b) => DEFAULT_CHART_ORDER.indexOf(a.key) - DEFAULT_CHART_ORDER.indexOf(b.key));
+    pinLastChartSection();
     applyChartOrder();
     saveChartState();
 }
@@ -1000,18 +1027,24 @@ function renderChartConfigList() {
 
     // A row is not one big <label>: a click on a nested button would toggle the
     // checkbox as well.
-    listEl.innerHTML = CHART_SECTIONS.map((entry, index) => `
+    const lastMovableIndex = CHART_SECTIONS.length - 2;
+    listEl.innerHTML = CHART_SECTIONS.map((entry, index) => {
+        const pinned = entry.key === PINNED_LAST_CHART_KEY;
+        const cannotMoveUp = pinned || index === 0;
+        const cannotMoveDown = pinned || index >= lastMovableIndex;
+        return `
         <div class="chart-config-item">
             <label class="chart-config-check">
                 <input type="checkbox" data-chart-key="${entry.key}" ${entry.visible ? 'checked' : ''}>
                 <span>${t(entry.titleKey)}</span>
             </label>
             <button type="button" class="chart-config-arrow" data-move-key="${entry.key}" data-move-delta="-1"
-                ${index === 0 ? 'disabled' : ''} title="${t('moveUp')}" aria-label="${t('moveUp')}">${chevron(true)}</button>
+                ${cannotMoveUp ? 'disabled' : ''} title="${t('moveUp')}" aria-label="${t('moveUp')}">${chevron(true)}</button>
             <button type="button" class="chart-config-arrow" data-move-key="${entry.key}" data-move-delta="1"
-                ${index === CHART_SECTIONS.length - 1 ? 'disabled' : ''} title="${t('moveDown')}" aria-label="${t('moveDown')}">${chevron(false)}</button>
+                ${cannotMoveDown ? 'disabled' : ''} title="${t('moveDown')}" aria-label="${t('moveDown')}">${chevron(false)}</button>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
     listEl.querySelectorAll('input[data-chart-key]').forEach(input => {
         input.addEventListener('change', () => setChartVisible(input.dataset.chartKey, input.checked));
