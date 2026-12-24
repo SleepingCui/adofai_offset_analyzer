@@ -387,9 +387,9 @@ content: "✓";
 font-size: 12px;
 }
 
-/* Toolbar controls share the look of .chart-config-toggle: panel fill, 10px
-corners, and the same soft drop shadow, so the two floating corners match. The
-sun/moon icon shows the theme you would switch *to*. */
+/* Toolbar controls use the panel fill, 10px corners and the same soft drop
+   shadow as the floating corner actions. The sun/moon icon shows the theme you
+   would switch *to*. */
 .icon-btn {
 display: inline-flex;
 align-items: center;
@@ -1161,8 +1161,8 @@ margin-left: auto;
 /* Config menu: the corner popover that decides which charts are on the page. */
 .chart-config {
 position: fixed;
-right: 24px;
-bottom: 24px;
+right: 16px;
+bottom: 16px;
 z-index: 30;
 display: flex;
 flex-direction: column;
@@ -1170,27 +1170,60 @@ align-items: flex-end;
 gap: 10px;
 }
 
-.chart-config-toggle {
+/* Floating corner actions -- Help at the bottom-left, and the chart picker plus
+   range-analysis launcher at the bottom-right -- share one capsule shape,
+   typography, icon treatment and interaction motion. */
+.corner-action {
 display: inline-flex;
 align-items: center;
-gap: 8px;
+justify-content: center;
+gap: 6px;
+height: 40px;
+padding: 0 14px 0 11px;
+box-sizing: border-box;
+border: 1px solid var(--card-border);
+border-radius: 999px;
 background: var(--panel-color);
 color: var(--text-color);
-border: 1px solid var(--card-border);
-border-radius: var(--radius-md);
-padding: 10px 14px;
+font-family: inherit;
 font-size: 0.85rem;
 font-weight: 600;
+line-height: 1;
+white-space: nowrap;
 cursor: pointer;
-transition: var(--transition);
 box-shadow: var(--config-toggle-shadow);
+transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+-webkit-tap-highlight-color: transparent;
 }
-.chart-config-toggle:hover {
-background: var(--control-hover);
-}
-.chart-config-toggle svg {
+.corner-action svg {
 flex: 0 0 auto;
-opacity: 0.8;
+width: 18px;
+height: 18px;
+opacity: 0.82;
+transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+}
+.corner-action[aria-expanded="true"] {
+border-color: var(--accent-color);
+background: var(--control-bg);
+color: var(--accent-color);
+}
+.corner-action[aria-expanded="true"] svg {
+opacity: 1;
+}
+.corner-action:hover {
+transform: translateY(-2px);
+border-color: var(--accent-color);
+background: var(--control-hover);
+color: var(--accent-color);
+box-shadow: var(--floating-shadow);
+}
+.corner-action:hover svg {
+opacity: 1;
+transform: scale(1.08);
+}
+.corner-action:focus-visible {
+outline: 2px solid var(--accent-color);
+outline-offset: 3px;
 }
 
 /* Icon trigger in the scatter filter bar; it opens the dedicated scatter
@@ -1401,31 +1434,14 @@ transition: var(--transition);
 .tip a:hover {
 text-decoration: underline;
 }
-/* Standalone help button pinned to the bottom-left of the page. On wide
-   screens it steps past the open history rail so the two never overlap. */
+/* Help is the bottom-left member of the corner-action family. On wide screens
+   it steps past the open history rail so the two never overlap. */
 .help-toggle {
 position: fixed;
 left: 16px;
 bottom: 16px;
 z-index: 65;
-gap: 6px;
-height: 40px;
-padding: 0 14px 0 11px;
-border-radius: 999px;
-transition: left 0.25s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-}
-.help-toggle svg {
-width: 18px;
-height: 18px;
-opacity: 0.85;
-}
-.help-toggle:hover {
-border-color: var(--accent-color);
-color: var(--accent-color);
-}
-.help-toggle:focus-visible {
-outline: 2px solid var(--accent-color);
-outline-offset: 3px;
+transition: left 0.25s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 body.rail-open .help-toggle {
 left: calc(var(--rail-width) + 48px);
@@ -2010,6 +2026,7 @@ justify-content: center;
 .chart-config {
 right: 12px;
 bottom: 12px;
+gap: 8px;
 }
 .chart-config-panel {
 min-width: 180px;
@@ -2820,6 +2837,8 @@ min-width: 36px;
 .help-toggle {
 left: 12px;
 bottom: 12px;
+}
+.corner-action {
 height: 38px;
 }
 .page-toolbar #themeToggle {
@@ -4160,43 +4179,6 @@ body.range-window-open {
     overflow: hidden;
 }
 
-/* The launcher sits directly above the chart picker. A thin cyan rail and an
-   unobtrusive wash distinguish it from the neutral config button without
-   competing with the primary import action. */
-.range-launcher {
-    position: relative;
-    overflow: hidden;
-    border-color: var(--info-soft-border);
-    background: linear-gradient(135deg, var(--info-soft-bg), transparent 68%), var(--panel-color);
-}
-
-.range-launcher::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 9px;
-    bottom: 9px;
-    width: 2px;
-    border-radius: 0 2px 2px 0;
-    background: var(--info-color);
-    opacity: 0.85;
-}
-
-.range-launcher svg {
-    color: var(--info-color);
-    opacity: 1;
-}
-
-.range-launcher:hover {
-    background: linear-gradient(135deg, var(--info-soft-bg), transparent 68%), var(--control-hover);
-    border-color: var(--info-color);
-}
-
-.range-launcher:focus-visible {
-    outline: 2px solid var(--info-color);
-    outline-offset: 3px;
-}
-
 /* A native <dialog> in the top layer: the main page stays frozen behind the
    dimmed backdrop, and all existing chart canvases move here as live nodes. */
 .range-dialog {
@@ -5362,6 +5344,15 @@ body.range-window-open {
     transform: scale(0.97);
 }
 
+.corner-action:active {
+    transform: translateY(0) scale(0.97);
+    transition-duration: 0.08s;
+}
+
+.corner-action:active svg {
+    transform: scale(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
     #langMenuPanel:not([hidden]),
     #exportMenuPanel:not([hidden]),
@@ -5383,5 +5374,17 @@ body.range-window-open {
     .help-toggle,
     .app-main {
         transition: none;
+    }
+
+    .corner-action,
+    .corner-action svg {
+        transition: none;
+    }
+
+    .corner-action:hover,
+    .corner-action:active,
+    .corner-action:hover svg,
+    .corner-action:active svg {
+        transform: none;
     }
 }
