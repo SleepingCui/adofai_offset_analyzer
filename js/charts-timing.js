@@ -40,19 +40,126 @@ function computeHistogramFwhm(bins) {
     return left === null || right === null ? null : right - left;
 }
 
+const DISTRIBUTION_BIN_COUNT = 60;
+// A deliberately narrower band than any game judgment window: it marks where
+// the timing landed in wall-clock time, independently of how leniently the
+// chart judged it.
+const DISTRIBUTION_CENTRAL_ZONE_MS = 15;
+
+function distributionQuantile(sortedValues, q) {
+    if (!sortedValues.length) return null;
+    const pos = (sortedValues.length - 1) * q;
+    const lower = Math.floor(pos);
+    const upper = Math.ceil(pos);
+    if (lower === upper) return sortedValues[lower];
+    return sortedValues[lower] + (sortedValues[upper] - sortedValues[lower]) * (pos - lower);
+}
+
+// One stacked series per judgment code, reusing the histogram's exact bin
+// edges. The colour of a segment therefore comes from the hit's own verdict,
+// never from where its x coordinate happens to fall on the axis.
+function buildDistributionDatasets(records, histogramData) {
+    const binCount = histogramData.length;
+    if (binCount === 0) return { datasets: [], binTotals: [] };
+
+    const xMin = histogramData[0].start;
+    const xMax = histogramData[binCount - 1].end;
+    const binWidth = (xMax - xMin) / binCount;
+    const countsByCode = new Map();
+    const binTotals = new Array(binCount).fill(0);
+
+    records.forEach(item => {
+        const value = item[REC.VALUE];
+        if (!Number.isFinite(value) || value < xMin || value > xMax) return;
+        let binIndex = Math.floor((value - xMin) / binWidth);
+        if (binIndex >= binCount) binIndex = binCount - 1;
+        if (binIndex < 0) binIndex = 0;
+        let code = item[REC.JUDGE];
+        if (!Number.isInteger(code)) code = -1;
+        // Every unrecognised code shares the same "Unknown" legend entry.
+        if (getMarginDefinition(code).label === 'Unknown') code = -1;
+        if (!countsByCode.has(code)) countsByCode.set(code, new Array(binCount).fill(0));
+        countsByCode.get(code)[binIndex] += 1;
+        binTotals[binIndex] += 1;
+    });
+
+    const orderedCodes = Array.from(getDisplayOrder());
+    countsByCode.forEach((_, code) => {
+        if (!orderedCodes.includes(code)) orderedCodes.push(code);
+    });
+
+    const datasets = [];
+    orderedCodes.forEach(code => {
+        const counts = countsByCode.get(code);
+        if (!counts || counts.reduce((sum, count) => sum + count, 0) === 0) return;
+        const color = getMarginColor(code, currentTheme === 'light' ? '#607d8b' : '#cccccc');
+        datasets.push({
+            label: getMarginDefinition(code).label,
+            data: counts.map((count, index) => ({ x: histogramData[index].center, y: count })),
+            backgroundColor: color,
+            borderColor: color,
+            borderWidth: 0,
+            borderRadius: 2,
+            borderSkipped: false,
+            barPercentage: 0.94,
+            categoryPercentage: 1.0,
+            stack: 'judgements',
+            order: 2
+        });
+    });
+
+    return { datasets, binTotals };
+}
+
+function distributionCentralZone(records) {
+    const total = records.length;
+    if (!total || !records.every(item => Number.isFinite(item[REC.MS]))) {
+        return { available: false, count: 0, total, rate: null };
+    }
+    const count = records.reduce((sum, item) =>
+        Math.abs(item[REC.MS]) <= DISTRIBUTION_CENTRAL_ZONE_MS ? sum + 1 : sum, 0);
+    return { available: true, count, total, rate: count / total * 100 };
+}
+
+// In degree mode the axis is not milliseconds, so the ±15 ms band has to be
+// projected onto that axis before it can be shaded. The median ms-to-degree
+// slope is the honest representative when the chart mixes tempos.
+function distributionCentralHalfWidth(records) {
+    if (displayUnit === 'ms') return DISTRIBUTION_CENTRAL_ZONE_MS;
+    const slopes = [];
+    records.forEach(item => {
+        const ms = item[REC.MS];
+        const value = item[REC.VALUE];
+        if (Number.isFinite(ms) && Number.isFinite(value) && ms !== 0) {
+            slopes.push(Math.abs(value / ms));
+        }
+    });
+    if (!slopes.length) return null;
+    slopes.sort((a, b) => a - b);
+    return distributionQuantile(slopes, 0.5) * DISTRIBUTION_CENTRAL_ZONE_MS;
+}
+
 function renderDistributionChart() {
     const records = getActiveRecords();
     if (records.length === 0) return;
-    
+
     const unit = getUnit();
     // Local to this render: the distribution describes the active Hit range,
     // while the scatter plot keeps its own whole-run references.
     const stats = calculateStatistics(records);
     const mean = stats.mean;
     const stdDev = stats.stdDev;
-    
+    const total = records.length;
+    const validOffsets = records.map(item => item[REC.VALUE]).filter(Number.isFinite);
+    const sortedOffsets = validOffsets.slice().sort((a, b) => a - b);
+    const median = distributionQuantile(sortedOffsets, 0.5);
+
     const showOutOfRange = isChartShowOutOfRange('distribution');
-    const histogramData = createHistogramData(records, 60, showOutOfRange ? null : calculateRobustAxisRange(records));
+    const histogramData = createHistogramData(
+        records,
+        DISTRIBUTION_BIN_COUNT,
+        showOutOfRange ? null : calculateRobustAxisRange(records)
+    );
     // An import whose offsets are all non-numeric yields no bins; the plot is
     // empty in that case, so fall back to a placeholder axis.
     const hasBins = histogramData.length > 0;
@@ -60,11 +167,11 @@ function renderDistributionChart() {
     const xMax = hasBins ? histogramData[histogramData.length - 1].end : 1;
 
     // Points the cropped axis left off the histogram. Everything else on this
-    // chart (mu, sigma, skew, kurtosis, the +/-1sigma lines) still uses the full
-    // data set, so the badge is the only place this is visible.
+    // chart (mean, median, shape statistics, the ±15 ms share) still uses the
+    // full data set, so the badge is the only place clipping is visible.
     const outsideCount = records.reduce((count, item) => {
-        const value = item[0];
-        return (!isNaN(value) && (value < xMin || value > xMax)) ? count + 1 : count;
+        const value = item[REC.VALUE];
+        return (Number.isFinite(value) && (value < xMin || value > xMax)) ? count + 1 : count;
     }, 0);
     const axisCropBadge = document.getElementById('distAxisCropBadge');
     if (axisCropBadge) {
@@ -80,27 +187,58 @@ function renderDistributionChart() {
         }
     }
 
-    const normalCurveData = [];
-    if (stdDev > 0) {
-        const step = (xMax - xMin) / 200;
+    const { datasets, binTotals } = buildDistributionDatasets(records, histogramData);
 
-        const maxCount = Math.max(...histogramData.map(bin => bin.count), 1);
-        const scaleFactor = maxCount / gaussianPDF(mean, mean, stdDev);
-        
-        for (let x = xMin; x <= xMax; x += step) {
-            normalCurveData.push({
-                x: x,
-                y: gaussianPDF(x, mean, stdDev) * scaleFactor
-            });
-        }
-    }
-    
+    const xpCount = records.reduce((count, item) =>
+        (item[REC.JUDGE] === 4 || item[REC.JUDGE] === 12) ? count + 1 : count, 0);
+    const nonXpCount = total - xpCount;
+    const earlyNonXpCount = records.reduce((count, item) => {
+        const judge = item[REC.JUDGE];
+        if (judge === 4 || judge === 12) return count;
+        const value = item[REC.VALUE];
+        return Number.isFinite(value) && value < 0 ? count + 1 : count;
+    }, 0);
+    const xpRate = total ? xpCount / total * 100 : null;
+    const earlyNonXpRate = nonXpCount ? earlyNonXpCount / nonXpCount * 100 : null;
+    const central = distributionCentralZone(records);
+    const centralHalfWidth = distributionCentralHalfWidth(records);
+
+    const formatSigned = value => {
+        if (!Number.isFinite(value)) return '—';
+        return `${value > 0 ? '+' : ''}${value.toFixed(2)}${unit}`;
+    };
+    const formatPercent = value => value === null || !Number.isFinite(value) ? '—' : `${value.toFixed(2)}%`;
+
     const distStatsContainer = document.getElementById('distributionStats');
     distStatsContainer.innerHTML = `
         <div class="stat-tile">
-            <div class="label">${t('mean')}</div>
-            <div class="value">${mean.toFixed(2)}${unit}</div>
+            <div class="label">n</div>
+            <div class="value">${total.toLocaleString()}</div>
         </div>
+        <div class="stat-tile">
+            <div class="label">${t('distMean')}</div>
+            <div class="value">${formatSigned(mean)}</div>
+        </div>
+        <div class="stat-tile">
+            <div class="label">${t('distMedian')}</div>
+            <div class="value">${formatSigned(median)}</div>
+        </div>
+        <div class="stat-tile">
+            <div class="label">${t('distXperfectRate')}</div>
+            <div class="value">${formatPercent(xpRate)}</div>
+        </div>
+        <div class="stat-tile" title="${t('distCentralZoneHint').replace('{ms}', String(DISTRIBUTION_CENTRAL_ZONE_MS))}">
+            <div class="label">${t('distCentralZone')} ±${DISTRIBUTION_CENTRAL_ZONE_MS} ms</div>
+            <div class="value">${central.available ? formatPercent(central.rate) : '—'}</div>
+        </div>
+        <div class="stat-tile">
+            <div class="label">${t('distNonXperfectEarlyCount').replace('{count}', nonXpCount.toLocaleString())}</div>
+            <div class="value">${formatPercent(earlyNonXpRate)}</div>
+        </div>
+    `;
+
+    const shapeStatsContainer = document.getElementById('distributionShapeStats');
+    shapeStatsContainer.innerHTML = `
         <div class="stat-tile">
             <div class="label">${t('stdDev')}</div>
             <div class="value">${stdDev.toFixed(2)}${unit}</div>
@@ -122,14 +260,12 @@ function renderDistributionChart() {
             <div class="value" id="shapiroValue">-</div>
         </div>
     `;
-    
-    const validOffsets = records.map(item => item[0]).filter(val => !isNaN(val));
+
     if (validOffsets.length > 0 && stdDev > 0) {
         const n = validOffsets.length;
-        
         const skewness = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / stdDev, 3), 0) / n;
         document.getElementById('skewnessValue').textContent = skewness.toFixed(3);
-        
+
         // Raw (not excess) kurtosis, so the guide's 3.2 threshold applies directly.
         const kurtosis = validOffsets.reduce((sum, val) => sum + Math.pow((val - mean) / stdDev, 4), 0) / n;
         document.getElementById('kurtosisValue').textContent = kurtosis.toFixed(3);
@@ -146,138 +282,173 @@ function renderDistributionChart() {
             }
         }
     }
-    
+
+    const fitToggle = document.getElementById('showDistributionNormalFit');
+    if (fitToggle) fitToggle.disabled = !(stdDev > 0 && hasBins);
+    const showNormalFit = Boolean(fitToggle && fitToggle.checked && stdDev > 0 && hasBins);
+
+    const normalCurveData = [];
+    if (showNormalFit) {
+        const step = (xMax - xMin) / 200;
+        const maxCount = Math.max(...histogramData.map(bin => bin.count), 1);
+        const scaleFactor = maxCount / gaussianPDF(mean, mean, stdDev);
+        for (let x = xMin; x <= xMax; x += step) {
+            normalCurveData.push({ x: x, y: gaussianPDF(x, mean, stdDev) * scaleFactor });
+        }
+        if (datasets.length > 0) {
+            datasets.push({
+                label: t('normalFit'),
+                data: normalCurveData,
+                type: 'line',
+                borderColor: CHART_COLORS.meanLine,
+                borderWidth: 2.25,
+                pointRadius: 0,
+                fill: false,
+                tension: 0.4,
+                stack: 'normalFit',
+                order: 1
+            });
+        }
+    }
+
     if (distributionChart) {
         distributionChart.destroy();
     }
-    
-    const ctx = document.getElementById('distributionChart').getContext('2d');
 
-    const annotationsConfig = {
-        meanLine: {
+    const ctx = document.getElementById('distributionChart').getContext('2d');
+    const annotationsConfig = {};
+    if (central.available && centralHalfWidth !== null && hasBins) {
+        const bandMin = Math.max(xMin, -centralHalfWidth);
+        const bandMax = Math.min(xMax, centralHalfWidth);
+        if (bandMax > bandMin) {
+            annotationsConfig.centralZone = {
+                type: 'box',
+                xMin: bandMin,
+                xMax: bandMax,
+                backgroundColor: currentTheme === 'light'
+                    ? 'rgba(2, 119, 189, 0.07)'
+                    : 'rgba(77, 204, 255, 0.07)',
+                borderWidth: 0,
+                drawTime: 'beforeDatasetsDraw'
+            };
+        }
+    }
+
+    annotationsConfig.zeroLine = {
+        type: 'line',
+        xMin: 0,
+        xMax: 0,
+        borderColor: CHART_COLORS.zeroLine,
+        borderWidth: 1.25,
+        drawTime: 'afterDatasetsDraw'
+    };
+
+    if (Number.isFinite(mean) && mean >= xMin && mean <= xMax) {
+        annotationsConfig.meanLine = {
             type: 'line',
             xMin: mean,
             xMax: mean,
             borderColor: CHART_COLORS.meanLine,
             borderWidth: 2,
-            borderDash: [5, 5],
+            drawTime: 'afterDatasetsDraw',
             label: {
                 display: true,
-                content: `μ = ${mean.toFixed(2)}${unit}`,
-                position: 'start',
+                content: `${t('distMean')} ${formatSigned(mean)}`,
+                position: 'end',
                 backgroundColor: CHART_COLORS.meanLabelBg,
                 color: '#fff',
                 font: { size: 10, weight: 'bold' },
-                yAdjust: -10
-            }
-        }
-    };
-    
-    if (stdDev > 0) {
-        annotationsConfig.oneSigmaPlus = {
-            type: 'line',
-            xMin: mean + stdDev,
-            xMax: mean + stdDev,
-            borderColor: 'rgba(79, 195, 247, 0.6)',
-            borderWidth: 1.5,
-            borderDash: [3, 3],
-            label: {
-                display: true,
-                content: `+1σ`,
-                position: 'start',
-                backgroundColor: 'rgba(79, 195, 247, 0.7)',
-                color: '#fff',
-                font: { size: 9 },
-                yAdjust: -10
-            }
-        };
-        
-        annotationsConfig.oneSigmaMinus = {
-            type: 'line',
-            xMin: mean - stdDev,
-            xMax: mean - stdDev,
-            borderColor: 'rgba(79, 195, 247, 0.6)',
-            borderWidth: 1.5,
-            borderDash: [3, 3],
-            label: {
-                display: true,
-                content: `-1σ`,
-                position: 'start',
-                backgroundColor: 'rgba(79, 195, 247, 0.7)',
-                color: '#fff',
-                font: { size: 9 },
-                yAdjust: -10
+                yAdjust: 0
             }
         };
     }
-    
+
+    if (Number.isFinite(median) && median >= xMin && median <= xMax) {
+        annotationsConfig.medianLine = {
+            type: 'line',
+            xMin: median,
+            xMax: median,
+            borderColor: CHART_COLORS.zeroLine,
+            borderWidth: 1.75,
+            borderDash: [5, 4],
+            drawTime: 'afterDatasetsDraw',
+            label: {
+                display: true,
+                content: `${t('distMedian')} ${formatSigned(median)}`,
+                position: 'end',
+                backgroundColor: currentTheme === 'light' ? 'rgba(71, 85, 105, 0.9)' : 'rgba(100, 116, 139, 0.9)',
+                color: '#fff',
+                font: { size: 10, weight: 'bold' },
+                yAdjust: 24
+            }
+        };
+    }
+
     distributionChart = new Chart(ctx, {
         type: 'bar',
-        data: {
-            datasets: [
-                {
-                    label: t('offsetDist'),
-                    data: histogramData.map(bin => ({ x: bin.center, y: bin.count })),
-                    backgroundColor: 'rgba(76, 175, 80, 0.6)',
-                    borderColor: 'rgba(76, 175, 80, 0.8)',
-                    borderWidth: 1,
-                    order: 2,
-                    barPercentage: 1.0,
-                    categoryPercentage: 1.0,
-                },
-                {
-                    label: t('normalFit'),
-                    data: normalCurveData,
-                    type: 'line',
-                    borderColor: CHART_COLORS.meanLine,
-                    borderWidth: 2.5,
-                    pointRadius: 0,
-                    fill: false,
-                    tension: 0.4,
-                    order: 1
-                }
-            ]
-        },
+        data: { datasets },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
             layout: {
-                padding: { top: 25, right: 15, bottom: 5, left: 15 }
+                padding: { top: 20, right: 15, bottom: 5, left: 15 }
             },
+            interaction: { mode: 'index', intersect: false },
             scales: {
                 x: {
                     type: 'linear',
+                    stacked: true,
                     min: xMin,
                     max: xMax,
                     title: { display: true, text: t('offsetX') + ` (${unit.trim()})`, color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
-                    ticks: { 
+                    ticks: {
                         color: CHART_COLORS.axisTick,
                         maxTicksLimit: 10,
                         callback: function(value) { return value.toFixed(1); }
                     }
                 },
                 y: {
+                    stacked: true,
                     title: { display: true, text: t('frequency'), color: CHART_COLORS.axisTitle },
                     grid: { color: CHART_COLORS.grid },
-                    ticks: { color: CHART_COLORS.axisTick },
+                    ticks: { color: CHART_COLORS.axisTick, precision: 0 },
                     beginAtZero: true
                 }
             },
             plugins: {
                 legend: {
                     position: 'top',
-                    labels: { color: CHART_COLORS.legend, boxWidth: 12, font: { size: 14 }, padding: 15 }
+                    labels: {
+                        color: CHART_COLORS.legend,
+                        boxWidth: 10,
+                        boxHeight: 10,
+                        font: { size: 12 },
+                        padding: 10
+                    }
                 },
                 tooltip: {
+                    filter: function(item) {
+                        return item.dataset.type !== 'line' && item.parsed.y > 0;
+                    },
                     callbacks: {
+                        title: function(items) {
+                            if (!items.length || !hasBins) return '';
+                            const bin = histogramData[items[0].dataIndex];
+                            if (!bin) return '';
+                            return `${t('offsetX')}: ${bin.start.toFixed(2)} ~ ${bin.end.toFixed(2)}${unit}`;
+                        },
                         label: function(context) {
-                            if (context.datasetIndex === 0) {
-                                return `${t('frequency')}: ${context.raw.y}`;
-                            } else {
-                                return `${t('normalFitValue')}: ${context.raw.y.toFixed(2)}`;
+                            if (context.dataset.type === 'line') {
+                                return `${t('normalFitValue')}: ${Number(context.parsed.y).toFixed(2)}`;
                             }
+                            return `${context.dataset.label}: ${context.parsed.y}`;
+                        },
+                        footer: function(items) {
+                            if (!items.length) return '';
+                            const binTotal = binTotals[items[0].dataIndex];
+                            return Number.isFinite(binTotal) ? `${t('frequency')}: ${binTotal}` : '';
                         }
                     }
                 },

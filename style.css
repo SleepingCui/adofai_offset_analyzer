@@ -722,6 +722,16 @@ margin: 0;
 grid-column: 3;
 justify-self: end;
 }
+.chart-heading-toggles {
+grid-column: 3;
+justify-self: end;
+display: flex;
+flex-wrap: wrap;
+justify-content: flex-end;
+align-items: center;
+gap: 6px 16px;
+max-width: 100%;
+}
 .axis-full-toggle {
 display: inline-flex;
 align-items: center;
@@ -1019,6 +1029,69 @@ letter-spacing: 0.05em;
 font-size: 1.05rem;
 font-weight: 700;
 color: var(--text-color);
+}
+
+/* The offset histogram leads with the picture. Its key numbers and shape
+   diagnostics sit together underneath; the normal fit is opt-in from the
+   heading beside the out-of-range switch. */
+.chart-wrapper--distribution {
+height: 440px;
+}
+.distribution-stats-panel {
+margin-top: 10px;
+padding-top: 9px;
+border-top: 1px solid var(--hairline);
+}
+.distribution-summary {
+justify-content: center;
+align-items: baseline;
+gap: 6px 18px;
+margin: 0;
+padding: 0 2px;
+background: transparent;
+border: 0;
+}
+.distribution-shape-stats {
+justify-content: center;
+align-items: baseline;
+gap: 6px 22px;
+margin: 8px 0 0;
+padding: 0 2px;
+background: transparent;
+border: 0;
+}
+.distribution-summary .stat-tile,
+.distribution-shape-stats .stat-tile {
+flex: 0 1 auto;
+display: inline-flex;
+align-items: baseline;
+gap: 6px;
+min-width: 0;
+text-align: left;
+white-space: nowrap;
+}
+.distribution-summary .stat-tile .label,
+.distribution-shape-stats .stat-tile .label {
+margin: 0;
+font-size: 0.72rem;
+font-weight: 500;
+letter-spacing: 0;
+text-transform: none;
+}
+.distribution-summary .stat-tile .value {
+font-size: 0.86rem;
+font-variant-numeric: tabular-nums;
+}
+.distribution-fit-toggle input:disabled {
+cursor: not-allowed;
+opacity: 0.55;
+}
+.distribution-shape-stats .stat-tile .value {
+font-size: 0.8rem;
+color: var(--text-muted);
+}
+.distribution-shape-stats .stat-tile .label {
+font-size: 0.68rem;
 }
 
 /* One row per BPM stretch under the BPM curve. The table scrolls instead of
@@ -2105,11 +2178,16 @@ justify-items: center;
 gap: 6px;
 }
 .chart-heading h3,
-.chart-heading .axis-full-toggle {
+.chart-heading .axis-full-toggle,
+.chart-heading-toggles {
 grid-column: 1;
 }
 .chart-heading .axis-full-toggle {
 justify-self: center;
+}
+.chart-heading-toggles {
+justify-self: center;
+justify-content: center;
 }
 }
 

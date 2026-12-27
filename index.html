@@ -563,18 +563,27 @@
 
         <div class="chart-section" id="sectionDistribution" hidden>
             <div class="chart-heading">
-                <h3 data-i18n="distTitle">正态分布图</h3>
-                <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
-                    <input type="checkbox" data-show-out-of-range="distribution">
-                    <span data-i18n="showOutOfRange">显示超出范围的点</span>
-                </label>
+                <h3 data-i18n="distTitle">偏移量分布</h3>
+                <div class="chart-heading-toggles">
+                    <label class="axis-full-toggle distribution-fit-toggle">
+                        <input type="checkbox" id="showDistributionNormalFit">
+                        <span data-i18n="distShowNormalFit">显示正态拟合曲线</span>
+                    </label>
+                    <label class="axis-full-toggle" data-i18n-title="showOutOfRangeHint">
+                        <input type="checkbox" data-show-out-of-range="distribution">
+                        <span data-i18n="showOutOfRange">显示超出范围的点</span>
+                    </label>
+                </div>
             </div>
-            <div class="stat-tiles" id="distributionStats"></div>
-            <div class="chart-wrapper">
+            <div class="chart-wrapper chart-wrapper--distribution">
                 <div class="axis-crop-badge" id="distAxisCropBadge"></div>
                 <div class="chart-canvas-box">
                     <canvas id="distributionChart"></canvas>
                 </div>
+            </div>
+            <div class="distribution-stats-panel">
+                <div class="stat-tiles distribution-summary" id="distributionStats"></div>
+                <div class="stat-tiles distribution-shape-stats" id="distributionShapeStats"></div>
             </div>
         </div>
 

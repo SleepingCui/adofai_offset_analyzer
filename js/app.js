@@ -118,6 +118,10 @@ function clearData() {
     document.getElementById('xaccValue').innerText = 'XACC: -';
     document.getElementById('pureNumbersContainer').innerHTML = '';
     document.getElementById('distributionStats').innerHTML = '';
+    const distributionShapeStats = document.getElementById('distributionShapeStats');
+    if (distributionShapeStats) distributionShapeStats.innerHTML = '';
+    const showDistributionNormalFit = document.getElementById('showDistributionNormalFit');
+    if (showDistributionNormalFit) showDistributionNormalFit.checked = false;
     const comboStatsEl = document.getElementById('comboStats');
     if (comboStatsEl) comboStatsEl.innerHTML = '';
     const comboLegendEl = document.getElementById('comboLegend');
@@ -520,6 +524,10 @@ document.querySelectorAll('input[data-show-out-of-range]').forEach(input => {
     input.addEventListener('change', () => {
         setChartShowOutOfRange(input.dataset.showOutOfRange, input.checked);
     });
+});
+
+document.getElementById('showDistributionNormalFit')?.addEventListener('change', () => {
+    if (globalOffsets.length > 0) renderDistributionChart();
 });
 
 // The menu closes on an outside click or Escape, the way a corner popover is
